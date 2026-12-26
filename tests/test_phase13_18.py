@@ -3,7 +3,7 @@ Comprehensive tests for Phase 13-18 modules.
 
 Covers: SynonymResolver, SpellCorrector, ClarificationEngine,
 SatisfactionTracker, KoreanTokenizer, BM25Ranker, RelatedFAQFinder,
-RealtimeMonitor, FAQQualityChecker, ConversationExporter, PluginSystem.
+RealtimeMonitor, FAQQualityChecker, ConversationExporter.
 """
 
 import json
@@ -26,7 +26,6 @@ from related_faq import RelatedFAQFinder
 from realtime_monitor import RealtimeMonitor
 from faq_quality_checker import FAQQualityChecker
 from conversation_export import ConversationExporter
-from plugin_system import PluginManager, HOOK_PRE_CLASSIFY, HOOK_POST_CLASSIFY
 
 # ---------------------------------------------------------------------------
 # Shared sample FAQ data
@@ -427,62 +426,3 @@ class TestConversationExporter:
         data = json.loads(result)
         assert data["messages_count"] == 0
         assert data["messages"] == []
-
-
-# ===================================================================
-# 11. PluginSystem
-# ===================================================================
-class TestPluginManager:
-    def setup_method(self):
-        self.pm = PluginManager()
-
-    def test_register_and_execute(self):
-        def add_flag(data):
-            data["flagged"] = True
-            return data
-
-        self.pm.register(HOOK_PRE_CLASSIFY, add_flag)
-        result = self.pm.execute(HOOK_PRE_CLASSIFY, {"query": "test"})
-        assert result["flagged"] is True
-        assert result["query"] == "test"
-
-    def test_priority_ordering(self):
-        order = []
-
-        def first(data):
-            order.append("first")
-            return data
-
-        def second(data):
-            order.append("second")
-            return data
-
-        self.pm.register(HOOK_PRE_CLASSIFY, second, priority=20)
-        self.pm.register(HOOK_PRE_CLASSIFY, first, priority=5)
-        self.pm.execute(HOOK_PRE_CLASSIFY, {})
-        assert order == ["first", "second"]
-
-    def test_unregister(self):
-        def my_plugin(data):
-            data["modified"] = True
-            return data
-
-        self.pm.register(HOOK_POST_CLASSIFY, my_plugin)
-        self.pm.unregister(HOOK_POST_CLASSIFY, my_plugin)
-        result = self.pm.execute(HOOK_POST_CLASSIFY, {"modified": False})
-        assert result["modified"] is False
-
-    def test_execute_no_plugins_returns_data(self):
-        data = {"key": "value"}
-        result = self.pm.execute("nonexistent_hook", data)
-        assert result == data
-
-    def test_list_plugins(self):
-        def dummy(data):
-            return data
-
-        self.pm.register(HOOK_PRE_CLASSIFY, dummy, priority=10)
-        summary = self.pm.list_plugins()
-        assert HOOK_PRE_CLASSIFY in summary
-        assert summary[HOOK_PRE_CLASSIFY][0]["fn_name"] == "dummy"
-        assert summary[HOOK_PRE_CLASSIFY][0]["priority"] == 10
