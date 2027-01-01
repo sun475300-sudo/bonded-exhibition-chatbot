@@ -55,6 +55,7 @@ from src.faq_manager import FAQManager
 from src.faq_io import FAQImporter, FAQExporter
 from src.faq_diff import FAQDiffEngine
 from src.tenant_manager import TenantManager
+from src.trusted_proxy import TrustedProxyFix
 from src.webhook_manager import WebhookManager
 from src.audit_logger import AuditLogger
 from src.alert_center import AlertCenter, AlertRuleEngine
@@ -99,6 +100,11 @@ os.makedirs(RUNTIME_DATA_DIR, exist_ok=True)
 os.makedirs(RUNTIME_LOG_DIR, exist_ok=True)
 
 app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "web"), static_url_path="/static")
+
+# nginx를 거쳐 온 요청은 실제 사용자 주소로 사용량을 센다 (쉼표로 구분한 주소나 호스트 이름)
+_TRUSTED_PROXIES = [p.strip() for p in os.environ.get("CHATBOT_TRUSTED_PROXIES", "").split(",") if p.strip()]
+if _TRUSTED_PROXIES:
+    app.wsgi_app = TrustedProxyFix(app.wsgi_app, _TRUSTED_PROXIES)
 
 # Production configuration
 app.config['JSON_SORT_KEYS'] = False
