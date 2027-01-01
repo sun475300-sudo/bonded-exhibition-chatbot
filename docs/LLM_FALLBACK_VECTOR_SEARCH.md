@@ -11,9 +11,9 @@ This document describes the implementation of LLM fallback and vector search cap
 ```
 User Query
     ↓
-1. Keyword Matching (keyword presence in FAQ)
+1. Registered Question (same question, ignoring spaces and punctuation)
     ↓
-2. TF-IDF Similarity Matching (lexical similarity)
+2. Question Similarity (character n-grams; skipped when not confident)
     ↓
 3. Vector Search (semantic/embedding-based similarity)
     ↓
@@ -158,7 +158,7 @@ if chatbot.llm_enabled:
 
 # Process query through full pipeline
 response = chatbot.process_query("보세전시장 관련 질문")
-# Automatically tries: keyword → TF-IDF → BM25 → vector search → LLM → unknown
+# Automatically tries: registered question → question similarity → vector search → LLM → unknown
 ```
 
 **Error Handling:**
@@ -303,8 +303,7 @@ This ensures LLM responses align with:
 - **Cache hit rate:** 50-80% for typical chatbot usage
 
 ### Overall Pipeline
-- **Keyword matching:** <1ms
-- **TF-IDF:** 1-5ms
+- **Question similarity:** a few ms
 - **Vector search:** <100ms (first query), <10ms (cached)
 - **LLM:** 1-3 seconds (when invoked)
 - **Total:** 1-5ms for FAQ hit, 1-3 seconds for LLM fallback
@@ -317,7 +316,7 @@ try:
     engine = VectorSearchEngine(faq_items)
 except ImportError:
     # sentence-transformers not installed
-    # Chatbot continues with keyword + TF-IDF only
+    # Chatbot continues with question similarity only
 ```
 
 ### LLM Fallback Degradation
