@@ -1,98 +1,55 @@
-"""Flask admin endpoints for the law auto-updater.
+"""법령·행정규칙 동기화 관리자 주소.
 
-Wires two routes:
-  - ``GET /api/admin/law-sync/status`` — current updater status.
-  - ``POST /api/admin/law-sync/refresh`` — trigger one sync cycle.
+  - ``GET /api/admin/law-sync/status``: 마지막 동기화 시각과 결과
+  - ``POST /api/admin/law-sync/refresh``: 지금 한 번 동기화
 
-Authentication
---------------
-By default the routes require ``Authorization: Bearer <ADMIN_TOKEN>`` where
-``ADMIN_TOKEN`` is read from the environment. Pass a custom decorator via
-``auth_required`` to integrate with an existing admin-auth scheme.
-
-Usage::
-
-    from src.law_sync_admin import register_law_sync_routes
-    register_law_sync_routes(app)            # uses ADMIN_TOKEN env var
+자동 업데이터(:func:`~src.law_auto_updater.start_auto_updater`)가 실행 중이면
+그 인스턴스를, 아니면 ``updater`` 로 받은 인스턴스를 사용한다.
 """
 
 from __future__ import annotations
 
-import os
-from functools import wraps
+import logging
 from typing import Callable, Optional
 
-from src.law_auto_updater import (
-    LawAutoUpdater,
-    get_auto_updater,
-)
+from flask import jsonify
 
+from src.law_auto_updater import LawAutoUpdater, get_auto_updater
 
-def _default_admin_token_auth(f: Callable) -> Callable:
-    """Default ``Authorization: Bearer <ADMIN_TOKEN>`` guard.
-
-    If ``ADMIN_TOKEN`` env var is unset, the route is locked: every call
-    returns 503 so an operator can\'t accidentally expose the endpoint.
-    """
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        from flask import jsonify, request
-        token = os.environ.get("ADMIN_TOKEN", "").strip()
-        if not token:
-            return jsonify({
-                "error": "ADMIN_TOKEN env var not configured; endpoint disabled",
-            }), 503
-        header = request.headers.get("Authorization", "")
-        if not header.startswith("Bearer "):
-            return jsonify({"error": "Authorization header required"}), 401
-        if header[7:].strip() != token:
-            return jsonify({"error": "Invalid token"}), 401
-        return f(*args, **kwargs)
-    return decorated
+logger = logging.getLogger(__name__)
 
 
 def register_law_sync_routes(
     app,
     *,
-    auth_required: Optional[Callable] = None,
-    on_change: Optional[Callable] = None,
+    auth_required: Callable,
+    updater: LawAutoUpdater,
+    on_synced: Optional[Callable[[], object]] = None,
 ) -> None:
-    """Mount law-sync admin routes onto a Flask ``app``.
+    """Flask ``app`` 에 동기화 관리 주소를 등록한다.
 
     Parameters
     ----------
-    app : flask.Flask
-    auth_required : callable, optional
-        Decorator factory. Defaults to :func:`_default_admin_token_auth`.
-    on_change : callable, optional
-        Forwarded to :func:`start_auto_updater` when ``/refresh`` triggers
-        a fresh updater (only used if no singleton exists yet).
+    auth_required : 다른 관리자 주소와 같은 로그인 확인 데코레이터.
+    updater : 자동 업데이터가 꺼져 있을 때 사용할 인스턴스.
+    on_synced : 동기화가 끝날 때마다 호출한다. 처음 받아 온 내용은 '변경'으로
+        세지 않으므로, 변경 수와 관계없이 호출해야 답변에 반영된다.
     """
-    from flask import jsonify, request  # noqa: F401  (request reserved)
-
-    auth = auth_required or _default_admin_token_auth
 
     @app.route("/api/admin/law-sync/status", methods=["GET"])
-    @auth
-    def _law_sync_status():
-        upd = get_auto_updater()
-        if upd is None:
-            return jsonify({
-                "enabled": False,
-                "running": False,
-                "message": "no auto-updater singleton; "
-                           "either disabled or never started",
-            })
-        return jsonify(upd.status())
+    @auth_required
+    def admin_law_sync_status():
+        return jsonify((get_auto_updater() or updater).status())
 
     @app.route("/api/admin/law-sync/refresh", methods=["POST"])
-    @auth
-    def _law_sync_refresh():
-        upd = get_auto_updater()
-        if upd is None:
-            # Lazy: build a one-off updater for this manual call so the
-            # endpoint still works even when the background scheduler is
-            # disabled.
-            upd = LawAutoUpdater(enabled=True, on_change=on_change)
-        result = upd.run_once()
-        return jsonify(result)
+    @auth_required
+    def admin_law_sync_refresh():
+        result = (get_auto_updater() or updater).run_once()
+        if result["status"] == "skipped_locked":
+            return jsonify({"error": "이미 동기화가 진행 중입니다."}), 409
+        if on_synced is not None:
+            try:
+                on_synced()
+            except Exception:
+                logger.exception("동기화 후 검색 색인 갱신 실패")
+        return jsonify(result), 500 if result["status"] == "error" else 200

@@ -239,6 +239,14 @@ class LawAutoUpdater:
             result["status"] = "error"
             result["error"] = (result["error"] or "") + f" laws: {e}"
 
+        # 외부 사이트에서 받지 못한 항목은 예외 없이 errors 로만 집계된다.
+        parts = [result["admrul"] or {}, result["laws"] or {}]
+        failed = sum(p.get("errors", 0) for p in parts)
+        if failed and result["status"] == "ok":
+            checked = sum(p.get("total_checked", 0) for p in parts)
+            result["status"] = "error" if failed >= checked else "partial"
+            result["error"] = f"{checked}건 중 {failed}건을 확인하지 못했습니다."
+
         total_changes = int(admrul_changes) + int(law_changes)
         result["changes_detected"] = total_changes
         result["finished_at"] = datetime.now().isoformat()
@@ -274,7 +282,7 @@ class LawAutoUpdater:
     def status(self) -> dict:
         """모니터링 엔드포인트용 상태 dict."""
         next_run_at = None
-        if self.last_run_at:
+        if self.last_run_at and (self.enabled or self.is_running()):
             try:
                 last = datetime.fromisoformat(self.last_run_at)
                 nxt = last + timedelta(hours=self.interval_hours)
