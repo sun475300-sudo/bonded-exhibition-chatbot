@@ -53,6 +53,12 @@ class VectorSearchEngine:
         self.embeddings = None if faq_items else np.array([])
         self.embedding_cache = {}  # 동일 질문 재인코딩 방지
 
+    def set_faq_items(self, faq_items: list[dict]) -> None:
+        """FAQ가 바뀌면 항목을 바꾼다. 모델은 그대로 두고 임베딩만 다음 검색 때 다시 계산한다."""
+        with self._load_lock:
+            self.faq_items = faq_items
+            self.embeddings = None if faq_items else np.array([])
+
     @property
     def model(self):
         """임베딩 모델. 처음 쓸 때 한 번만 로드한다."""

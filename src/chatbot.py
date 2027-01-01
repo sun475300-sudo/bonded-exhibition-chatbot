@@ -41,6 +41,7 @@ from src.synonym_resolver import expand_query
 from src.validator import get_needed_confirmations
 from src.question_matcher import QuestionMatcher, question_key
 from src.utils import load_json, load_text
+from src.faq_recommender import DRAFT_ANSWER
 from src.vector_search import VectorSearchEngine
 from src.llm_fallback import generate_llm_response_with_disclaimer, is_llm_available
 from src.pii_redactor import PIIRedactor
@@ -429,10 +430,12 @@ class BondedExhibitionChatbot:
         신규 포맷 (v4): canonical_question, answer_short, answer_long, citations
         기존 포맷 (v3): question, answer, legal_basis
 
-        정규화 후 모든 항목은 양쪽 키를 모두 갖는다.
+        정규화 후 모든 항목은 양쪽 키를 모두 갖는다. 답변을 아직 쓰지 않은 초안은 뺀다.
         """
         normalized = []
         for item in items:
+            if item.get("answer") == DRAFT_ANSWER:
+                continue
             n = dict(item)
             # question ↔ canonical_question
             if "canonical_question" in n and "question" not in n:
@@ -471,6 +474,16 @@ class BondedExhibitionChatbot:
     def _find_exact_faq(self, query: str) -> dict | None:
         """Return the FAQ item whose question or registered variant matches the query."""
         return self.query_aliases.get(question_key(query))
+
+    def reload_faq(self) -> None:
+        """faq.json을 다시 읽고, 답을 찾을 때 쓰는 자료를 모두 새로 만든다."""
+        self.faq_data = load_json("data/faq.json")
+        self.faq_items = self._normalize_faq_items(self.faq_data.get("items", []))
+        self.rebuild_question_index()
+        self.tfidf_matcher = TFIDFMatcher(self.faq_items)
+        self.related_faq_finder = RelatedFAQFinder(self.faq_items)
+        if self.vector_search:
+            self.vector_search.set_faq_items(self.faq_items)
 
     def rebuild_question_index(self) -> None:
         """FAQ가 바뀐 뒤 질문 찾기에 쓰는 자료를 다시 만든다."""

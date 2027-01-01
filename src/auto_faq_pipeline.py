@@ -10,6 +10,8 @@ import sqlite3
 import threading
 from datetime import datetime
 
+from src.faq_file import edit_faq_file
+
 
 class AutoFAQPipeline:
     """FAQ 후보 관리 및 자동 등록 파이프라인 클래스."""
@@ -215,19 +217,12 @@ class AutoFAQPipeline:
 
     def _add_to_faq_json(self, faq_draft):
         """FAQ draft를 faq.json 파일에 추가한다."""
-        if not os.path.exists(self.faq_path):
-            faq_data = {"faq_version": "3.0.0", "last_updated": "", "items": []}
-        else:
-            with open(self.faq_path, "r", encoding="utf-8") as f:
-                faq_data = json.load(f)
-
         # source_queries 제거 (faq.json에 불필요)
         new_item = {k: v for k, v in faq_draft.items() if k != "source_queries"}
-        faq_data["items"].append(new_item)
-        faq_data["last_updated"] = datetime.now().strftime("%Y-%m-%d")
-
-        with open(self.faq_path, "w", encoding="utf-8") as f:
-            json.dump(faq_data, f, ensure_ascii=False, indent=2)
+        with edit_faq_file(self.faq_path) as faq_data:
+            faq_data.setdefault("faq_version", "3.0.0")
+            faq_data["items"].append(new_item)
+            faq_data["last_updated"] = datetime.now().strftime("%Y-%m-%d")
 
     def _row_to_dict(self, row):
         """sqlite3.Row를 dict로 변환한다."""

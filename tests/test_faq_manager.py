@@ -247,10 +247,6 @@ class TestFAQAPIEndpoints:
         # Restore faq.json after tests
         with open(faq_path, "w", encoding="utf-8") as f:
             f.write(faq_backup)
-        # 서버가 메모리에 들고 있는 FAQ도 원래대로 되돌린다.
-        from web_server import _reload_chatbot_faq, faq_manager
-        faq_manager._load()
-        _reload_chatbot_faq()
         os.environ.pop("ADMIN_AUTH_DISABLED", None)
 
     def test_get_faq_list(self, client):

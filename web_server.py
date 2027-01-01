@@ -50,6 +50,7 @@ from src.translator import SimpleTranslator
 from src.auth import JWTAuth, authenticate_user
 from src.law_updater import LawUpdateScheduler, LawVersionTracker, FAQUpdateNotifier
 from src.backup_manager import BackupManager
+from src.faq_file import faq_file_version
 from src.faq_manager import FAQManager
 from src.faq_io import FAQImporter, FAQExporter
 from src.faq_diff import FAQDiffEngine
@@ -366,12 +367,21 @@ _faq_cache: dict = {}
 
 def _refresh_faq_cache():
     """Load FAQ data into memory and pre-build TF-IDF index."""
-    chatbot.rebuild_question_index()
     _faq_cache["items"] = list(chatbot.faq_items)
     _faq_cache["tfidf_matcher"] = chatbot.tfidf_matcher
 
 
 _refresh_faq_cache()
+
+FAQ_PATH = os.path.join(BASE_DIR, "data", "faq.json")
+_loaded_faq_version = None  # 첫 요청 때 한 번 다시 읽어 시작 중에 바뀐 내용도 반영한다
+
+
+@app.before_request
+def _sync_faq_from_file():
+    """다른 서버 프로세스나 예약 작업이 FAQ를 고쳤으면 답하기 전에 다시 읽는다."""
+    if faq_file_version(FAQ_PATH) != _loaded_faq_version:
+        _reload_chatbot_faq()
 
 
 def _get_audit_actor():
@@ -1141,13 +1151,10 @@ def faq_reload():
         importlib.reload(_sim_mod)
         importlib.reload(_spell_mod)
 
-        # 2. chatbot 인스턴스 리로드 (FAQ + TF-IDF 재계산)
-        from src.utils import load_json
-        faq_data = load_json("data/faq.json")
-        chatbot.faq_data = faq_data
-        chatbot.faq_items = chatbot._normalize_faq_items(faq_data.get("items", []))
+        # 2. chatbot 인스턴스 리로드
+        chatbot.reload_faq()
 
-        # 3. TF-IDF 매처 재구축
+        # 3. 다시 불러온 모듈로 TF-IDF 매처 재구축
         from src.similarity import TFIDFMatcher
         chatbot.tfidf_matcher = TFIDFMatcher(chatbot.faq_items)
 
@@ -1276,15 +1283,7 @@ def prometheus_metrics():
 def admin_cache_clear():
     """FAQ 캐시를 무효화하고 다시 로드한다."""
     try:
-        # Reload FAQ data from disk
-        chatbot.faq_data = load_json("data/faq.json")
-        chatbot.faq_items = chatbot.faq_data.get("items", [])
-        chatbot.tfidf_matcher = __import__(
-            "src.similarity", fromlist=["TFIDFMatcher"]
-        ).TFIDFMatcher(chatbot.faq_items)
-        chatbot.related_faq_finder = __import__(
-            "src.related_faq", fromlist=["RelatedFAQFinder"]
-        ).RelatedFAQFinder(chatbot.faq_items)
+        chatbot.reload_faq()
         _refresh_faq_cache()
         logger.info("FAQ cache cleared and reloaded")
         return jsonify({"success": True, "faq_count": len(chatbot.faq_items)})
@@ -2476,18 +2475,14 @@ def admin_faq_history(faq_id):
 
 
 def _reload_chatbot_faq():
-    """Reload chatbot FAQ data after a CRUD operation."""
+    """faq.json을 다시 읽어 챗봇에 반영한다."""
+    global _loaded_faq_version
+    version = faq_file_version(FAQ_PATH)  # 읽는 사이 또 바뀌면 다음 요청에서 다시 읽는다
     try:
-        chatbot.faq_data = load_json("data/faq.json")
-        chatbot.faq_items = chatbot.faq_data.get("items", [])
-        chatbot.tfidf_matcher = __import__(
-            "src.similarity", fromlist=["TFIDFMatcher"]
-        ).TFIDFMatcher(chatbot.faq_items)
-        chatbot.related_faq_finder = __import__(
-            "src.related_faq", fromlist=["RelatedFAQFinder"]
-        ).RelatedFAQFinder(chatbot.faq_items)
+        chatbot.reload_faq()
         _refresh_faq_cache()
-        logger.info("FAQ data reloaded after CRUD operation")
+        _loaded_faq_version = version
+        logger.info("FAQ data reloaded")
     except Exception as e:
         logger.error(f"FAQ 리로드 실패: {e}")
 

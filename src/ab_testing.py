@@ -6,13 +6,14 @@ to determine statistically significant winners.
 """
 
 import hashlib
-import json
 import math
 import os
 import sqlite3
 import threading
 import uuid
 from datetime import datetime, timezone
+
+from src.faq_file import edit_faq_file
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB_PATH = os.path.join(BASE_DIR, "data", "ab_tests.db")
@@ -522,24 +523,14 @@ class ABTestManager:
             conn.close()
 
         # Update FAQ file
-        with open(self.faq_path, "r", encoding="utf-8") as f:
-            faq_data = json.load(f)
-
-        updated = False
-        for item in faq_data.get("items", []):
-            if item.get("id") == faq_id:
-                item["answer"] = winner_variant["answer"]
-                updated = True
-                break
-
-        if not updated:
-            raise ValueError(f"FAQ item '{faq_id}' not found in FAQ data")
-
-        faq_data["last_updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-
-        with open(self.faq_path, "w", encoding="utf-8") as f:
-            json.dump(faq_data, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        with edit_faq_file(self.faq_path) as faq_data:
+            for item in faq_data["items"]:
+                if item.get("id") == faq_id:
+                    item["answer"] = winner_variant["answer"]
+                    break
+            else:
+                raise ValueError(f"FAQ item '{faq_id}' not found in FAQ data")
+            faq_data["last_updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
         # Stop the test
         self.stop_test(test_id)
