@@ -9,6 +9,10 @@ from collections import Counter
 from src.classifier import classify_query
 
 
+# 승인만 되고 답변은 아직 쓰지 않은 FAQ 표시. 챗봇은 이런 항목으로 답하지 않는다.
+DRAFT_ANSWER = "(답변 초안을 작성해 주세요.)"
+
+
 class FAQRecommender:
     """미매칭 질문을 분석하여 FAQ 추가 후보를 추천하는 클래스."""
 
@@ -114,7 +118,7 @@ class FAQRecommender:
             "category": suggested_category,
             "question": representative,
             "keywords": keywords,
-            "answer": "(답변 초안을 작성해 주세요.)",
+            "answer": DRAFT_ANSWER,
             "legal_basis": [],
             "source_queries": query_cluster,
         }

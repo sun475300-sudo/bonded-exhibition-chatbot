@@ -53,6 +53,16 @@ class TestVectorSearchEngine:
         assert engine.is_model_loaded() is True
         assert len(engine.embeddings) == len(sample_faq_items)
 
+    def test_set_faq_items_recomputes_embeddings(self, sample_faq_items):
+        """FAQ가 바뀌면 임베딩을 새 항목으로 다시 계산한다."""
+        engine = VectorSearchEngine(sample_faq_items)
+        engine.find_best_match("보세전시장", top_k=1)
+
+        engine.set_faq_items(sample_faq_items[:1])
+        results = engine.find_best_match("보세전시장", top_k=3)
+        assert len(engine.embeddings) == 1
+        assert [r["item"]["id"] for r in results] == [sample_faq_items[0]["id"]]
+
     def test_find_best_match(self, sample_faq_items):
         """최적 매칭 찾기 테스트."""
         engine = VectorSearchEngine(sample_faq_items)

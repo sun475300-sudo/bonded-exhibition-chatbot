@@ -168,23 +168,12 @@ class FAQDiffEngine:
     def rollback_to(self, snapshot_id):
         """Restore FAQ data from a snapshot.
 
-        Deletes all current items and recreates them from the snapshot.
+        Replaces all current items with the snapshot in a single save.
         Returns the count of restored items.
         """
         snapshot_items = self._get_snapshot_items(snapshot_id)
 
-        # Delete all current items
-        current_items = self.faq_manager.list_all()
-        for item in current_items:
-            try:
-                self.faq_manager.delete(item["id"])
-            except KeyError:
-                pass
-
-        # Recreate items from snapshot
-        for item in snapshot_items:
-            self.faq_manager.create(item)
-
+        self.faq_manager.replace_all(snapshot_items)
         return len(snapshot_items)
 
     def get_change_summary(self, diff_result):
