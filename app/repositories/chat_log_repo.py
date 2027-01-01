@@ -13,6 +13,7 @@ chat_logs 스키마:
 from datetime import datetime
 from typing import Any
 from app.repositories.base import AsyncDBPool
+from src.pii_redactor import redact
 
 import structlog
 
@@ -49,12 +50,12 @@ class ChatLogRepository:
         response_preview: str | None = None,
     ) -> int:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        preview = response_preview[:200] if response_preview else None
+        preview = redact(response_preview)[:200] if response_preview else None
         cur = await self._pool.execute(
             """INSERT INTO chat_logs
                (timestamp, query, category, faq_id, is_escalation, response_preview)
                VALUES (?, ?, ?, ?, ?, ?)""",
-            (timestamp, query, category, faq_id, 1 if is_escalation else 0, preview),
+            (timestamp, redact(query), category, faq_id, 1 if is_escalation else 0, preview),
         )
         await self._pool.commit()
         return cur.lastrowid or 0
