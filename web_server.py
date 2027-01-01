@@ -1123,6 +1123,7 @@ def faq_list():
 
 
 @app.route("/api/faq/reload", methods=["POST"])
+@jwt_auth.require_auth()
 def faq_reload():
     """FAQ 데이터 및 관련 모듈을 서버 재시작 없이 리로드한다.
 
@@ -1909,6 +1910,7 @@ def api_kakao_faq():
 
 
 @app.route("/api/admin/law-updates", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_law_updates():
     """최근 법령 변경과 영향 받는 FAQ를 반환한다."""
     try:
@@ -1927,6 +1929,7 @@ def admin_law_updates():
 
 
 @app.route("/api/admin/law-updates/check", methods=["POST"])
+@jwt_auth.require_auth()
 def admin_law_updates_check():
     """수동 법령 업데이트 확인을 트리거한다."""
     try:
@@ -1938,6 +1941,7 @@ def admin_law_updates_check():
 
 
 @app.route("/api/admin/law-updates/acknowledge", methods=["POST"])
+@jwt_auth.require_auth()
 def admin_law_updates_acknowledge():
     """법령 변경 알림을 확인 처리한다."""
     data = request.get_json(silent=True)
@@ -2914,6 +2918,7 @@ def admin_audit_stats():
 # --- Profiler API endpoints ---
 
 @app.route("/api/admin/profiler/start", methods=["POST"])
+@jwt_auth.require_auth()
 def admin_profiler_start():
     """Enable request profiling."""
     if request_profiler.is_profiling:
@@ -2923,6 +2928,7 @@ def admin_profiler_start():
 
 
 @app.route("/api/admin/profiler/stop", methods=["POST"])
+@jwt_auth.require_auth()
 def admin_profiler_stop():
     """Disable request profiling and return accumulated results."""
     if not request_profiler.is_profiling:
@@ -2932,6 +2938,7 @@ def admin_profiler_stop():
 
 
 @app.route("/api/admin/profiler/benchmark", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_profiler_benchmark():
     """Run component benchmarks with small iteration counts."""
     iterations = request.args.get("iterations", 5, type=int)
@@ -2950,6 +2957,7 @@ def admin_profiler_benchmark():
 
 
 @app.route("/api/admin/profiler/status", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_profiler_status():
     """Return current profiling status."""
     return jsonify({
@@ -2978,6 +2986,7 @@ def i18n_locale(lang):
 # --- Advanced Rate Limit admin endpoints ---
 
 @app.route("/api/admin/rate-limits", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_rate_limits_get():
     """Return current rate limit configuration."""
     stats = advanced_rate_limiter.get_usage_stats()
@@ -2988,6 +2997,7 @@ def admin_rate_limits_get():
 
 
 @app.route("/api/admin/rate-limits", methods=["PUT"])
+@jwt_auth.require_auth()
 def admin_rate_limits_update():
     """Update rate limit configuration."""
     data = request.get_json(silent=True)
@@ -3018,6 +3028,7 @@ def admin_rate_limits_update():
 
 
 @app.route("/api/admin/usage", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_usage():
     """Return usage dashboard data: top users and endpoint stats."""
     limit = request.args.get("limit", 10, type=int)
@@ -3088,6 +3099,7 @@ def session_summary(session_id):
 
 
 @app.route("/api/admin/sessions/summaries", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_sessions_summaries():
     """특정 날짜의 세션 일괄 요약을 반환한다."""
     date_str = request.args.get("date", "")
@@ -3106,6 +3118,7 @@ def admin_sessions_summaries():
 
 
 @app.route("/api/admin/sessions/topics", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_sessions_topics():
     """전체 세션에서 상위 대화 토픽을 반환한다."""
     all_sessions = chatbot.session_manager._sessions
@@ -3120,6 +3133,7 @@ def admin_sessions_topics():
 # --- Database Migration API endpoints ---
 
 @app.route("/api/admin/migrations", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_migrations_status():
     """Return current migration version and pending migrations."""
     current = migration_manager.get_current_version()
@@ -3136,6 +3150,7 @@ def admin_migrations_status():
 
 
 @app.route("/api/admin/migrations/apply", methods=["POST"])
+@jwt_auth.require_auth()
 def admin_migrations_apply():
     """Apply pending migrations."""
     data = request.get_json(silent=True) or {}
@@ -3153,6 +3168,7 @@ def admin_migrations_apply():
 
 
 @app.route("/api/admin/migrations/rollback", methods=["POST"])
+@jwt_auth.require_auth()
 def admin_migrations_rollback():
     """Rollback the last N migrations."""
     data = request.get_json(silent=True) or {}
@@ -3173,6 +3189,7 @@ def admin_migrations_rollback():
 
 
 @app.route("/api/admin/health/detailed", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_health_detailed():
     """전체 헬스 리포트를 반환한다."""
     try:
@@ -3185,6 +3202,7 @@ def admin_health_detailed():
 
 
 @app.route("/api/admin/health/components", methods=["GET"])
+@jwt_auth.require_auth()
 def admin_health_components():
     """개별 구성 요소의 상태를 반환한다."""
     try:
@@ -4054,6 +4072,7 @@ def api_onboarding():
 
 
 @app.route("/api/admin/entities/dictionary", methods=["GET"])
+@jwt_auth.require_auth()
 def api_admin_entity_dictionary():
     """엔티티 사전을 반환한다."""
     try:

@@ -1183,6 +1183,8 @@ paths:
       tags: [관리자]
       summary: 법령 업데이트 조회
       description: 최근 법령 변경과 영향 받는 FAQ를 반환합니다.
+      security:
+        - BearerAuth: []
       parameters:
         - name: since
           in: query
@@ -1210,6 +1212,12 @@ paths:
                     type: array
                     items:
                       type: object
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           description: 서버 오류
           content:
@@ -1222,6 +1230,8 @@ paths:
       tags: [관리자]
       summary: 법령 업데이트 확인
       description: 수동으로 법령 업데이트를 확인합니다.
+      security:
+        - BearerAuth: []
       responses:
         '200':
           description: 성공
@@ -1229,6 +1239,12 @@ paths:
             application/json:
               schema:
                 type: object
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           description: 서버 오류
           content:
@@ -1241,6 +1257,8 @@ paths:
       tags: [관리자]
       summary: 법령 변경 알림 확인
       description: 법령 변경 알림을 확인 처리합니다.
+      security:
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -1265,6 +1283,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: 알림 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 인증 실패
           content:
             application/json:
               schema:
