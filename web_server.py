@@ -57,6 +57,7 @@ from src.tenant_manager import TenantManager
 from src.webhook_manager import WebhookManager
 from src.audit_logger import AuditLogger
 from src.alert_center import AlertCenter, AlertRuleEngine
+from src.alert_dispatch import run_alert_checks
 from src.profiler import RequestProfiler, ComponentBenchmark
 from src.health_monitor import HealthMonitor
 from src.i18n import I18nManager
@@ -252,6 +253,19 @@ duplicate_detector = DuplicateDetector(chatbot.faq_items)
 task_scheduler = create_default_scheduler(
     db_path=os.path.join(RUNTIME_DATA_DIR, "scheduler.db")
 )
+# 매시 정각 알림 규칙 확인
+task_scheduler.register_task(
+    "alert_check", lambda: run_alert_checks(alert_rule_engine), "0 * * * *"
+)
+
+
+def start_task_scheduler():
+    """예약 작업을 시작한다. CHATBOT_SCHEDULER=off이면 시작하지 않는다."""
+    if os.environ.get("CHATBOT_SCHEDULER", "on").strip().lower() in ("off", "0", "false"):
+        logger.info("Task scheduler disabled by CHATBOT_SCHEDULER")
+        return None
+    return task_scheduler.start_exclusive()
+
 
 # 템플릿 엔진 초기화
 template_engine = TemplateEngine()
@@ -4148,6 +4162,7 @@ def main():
     args = parser.parse_args()
 
     logger.info(f"Starting web server on {args.host}:{args.port}")
+    start_task_scheduler()
     app.run(host=args.host, port=args.port, debug=False)
 
 
