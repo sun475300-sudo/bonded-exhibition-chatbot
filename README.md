@@ -111,7 +111,7 @@ bonded-exhibition-chatbot/
 |---|---|
 | 언어 | Python 3.11 이상 |
 | 서버 | Flask(웹 화면), FastAPI(새 API) |
-| 답 찾기 | 키워드, TF-IDF, BM25, 변형 질문 비교. Sentence Transformers를 설치하면 뜻이 비슷한 질문도 찾습니다. |
+| 답 찾기 | 등록된 질문과 글자 단위로 비교. 확실하지 않으면 답하지 않습니다. Sentence Transformers를 설치하면 뜻이 비슷한 질문도 찾습니다. |
 | 저장 | SQLite, JSON 파일 |
 | 배포와 시험 | Docker, GitHub Actions, pytest |
 

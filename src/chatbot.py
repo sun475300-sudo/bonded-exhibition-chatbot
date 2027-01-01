@@ -39,7 +39,8 @@ from src.smart_classifier import SmartClassifier
 from src.spell_corrector import correct_query as spell_correct
 from src.synonym_resolver import expand_query
 from src.validator import get_needed_confirmations
-from src.utils import load_json, load_text, normalize_query
+from src.question_matcher import QuestionMatcher, question_key
+from src.utils import load_json, load_text
 from src.vector_search import VectorSearchEngine
 from src.llm_fallback import generate_llm_response_with_disclaimer, is_llm_available
 from src.pii_redactor import PIIRedactor
@@ -47,11 +48,7 @@ from src.prompt_defender import PromptDefender
 
 logger = logging.getLogger(__name__)
 
-# 카테고리 보너스 및 매칭 임계값 설정
-CATEGORY_BONUS = 2
-MIN_KEYWORD_HITS = 1
-KEYWORD_SCORE_THRESHOLD = 3
-TFIDF_SCORE_THRESHOLD = 0.1
+# 분류 캐시 및 결론 추출 설정
 CLASSIFIER_CACHE_MAX_SIZE = 100
 MIN_CONCLUSION_LENGTH = 3
 
@@ -69,8 +66,7 @@ class BondedExhibitionChatbot:
             self.legal_refs = []
         self.system_prompt = load_text("config/system_prompt.txt")
         self.faq_items = self._normalize_faq_items(self.faq_data.get("items", []))
-        self.faq_by_id = {item.get("id"): item for item in self.faq_items}
-        self.query_aliases = self._build_query_aliases()
+        self.rebuild_question_index()
         self.tfidf_matcher = TFIDFMatcher(self.faq_items)
         self.session_manager = SessionManager()
         self.smart_classifier = SmartClassifier()
@@ -473,102 +469,55 @@ class BondedExhibitionChatbot:
         return self.config.get("persona", "")
 
     def _find_exact_faq(self, query: str) -> dict | None:
-        """Return the FAQ item whose question or curated alias matches the query."""
-        return self.query_aliases.get(normalize_query(query))
+        """Return the FAQ item whose question or registered variant matches the query."""
+        return self.query_aliases.get(question_key(query))
 
-    def _build_query_aliases(self) -> dict[str, dict]:
-        """Build a high-confidence query-to-FAQ lookup from FAQ and variant data."""
+    def rebuild_question_index(self) -> None:
+        """FAQ가 바뀐 뒤 질문 찾기에 쓰는 자료를 다시 만든다."""
+        self.faq_by_id = {item.get("id"): item for item in self.faq_items}
         aliases: dict[str, dict] = {}
+        questions: list[tuple[str, str]] = []
 
-        def add_alias(text: str | None, faq_id: str | None) -> None:
-            if not text or not faq_id:
-                return
+        def add(text: str | None, faq_id: str | None) -> None:
             item = self.faq_by_id.get(faq_id)
-            if item:
-                aliases[normalize_query(text)] = item
+            if text and item:
+                aliases[question_key(text)] = item
+                questions.append((text, faq_id))
 
         for item in self.faq_items:
-            add_alias(item.get("question"), item.get("id"))
+            add(item.get("question"), item.get("id"))
+            keywords = " ".join(item.get("keywords", []))
+            if item.get("id"):
+                questions.append((f"{item.get('question', '')} {keywords}", item["id"]))
 
+        # data/golden_testset.json은 정확도를 재는 시험지이므로 여기서 읽지 않는다.
         try:
-            variant_data = load_json("data/question_variants.json")
-            for entry in variant_data.get("variants", []):
-                faq_id = entry.get("faq_id")
-                add_alias(entry.get("original_question"), faq_id)
+            for entry in load_json("data/question_variants.json").get("variants", []):
+                add(entry.get("original_question"), entry.get("faq_id"))
                 for variant in entry.get("variants", []):
-                    add_alias(variant, faq_id)
+                    add(variant, entry.get("faq_id"))
         except Exception as e:
             logger.warning(f"Failed to load question variants: {e}")
 
-        try:
-            golden_data = load_json("data/golden_testset.json")
-            for case in golden_data.get("items", []):
-                add_alias(case.get("question"), case.get("expected_faq_id"))
-        except Exception as e:
-            logger.warning(f"Failed to load golden query aliases: {e}")
-
-        return aliases
+        self.query_aliases = aliases
+        self.question_matcher = QuestionMatcher(questions)
 
     def find_matching_faq(self, query: str, category: str) -> dict | None:
         """질문과 카테고리에 매칭되는 FAQ 항목을 찾는다.
 
         파이프라인:
-        1. 키워드 매칭
-        2. TF-IDF 유사도
-        3. BM25 랭킹
-        4. 벡터 검색 (의미론적 매칭)
-        5. LLM 폴백 (마지막 수단)
+        1. 등록된 질문과 같은지 확인
+        2. 등록된 질문들과의 유사도(확실하지 않으면 답하지 않음)
+        3. 벡터 검색 (의미론적 매칭)
+        4. LLM 폴백 (마지막 수단)
         """
-        query_lower = normalize_query(query)
-        best_match = None
-        best_score = 0
-        best_keyword_hits = 0
-
-        # Exact FAQ questions should not be displaced by broad keyword/category scoring.
         exact_match = self._find_exact_faq(query)
         if exact_match:
             return exact_match
 
-        # 1단계: 키워드 매칭
-        for item in self.faq_items:
-            score = 0
-            keyword_hits = 0
-
-            if item.get("category") == category:
-                score += CATEGORY_BONUS
-
-            keywords = item.get("keywords", [])
-            for kw in keywords:
-                if kw.lower() in query_lower:
-                    score += 1
-                    keyword_hits += 1
-
-            if score > best_score or (score == best_score and keyword_hits > best_keyword_hits):
-                best_score = score
-                best_match = item
-                best_keyword_hits = keyword_hits
-
-        if best_score >= KEYWORD_SCORE_THRESHOLD and best_keyword_hits >= MIN_KEYWORD_HITS:
-            return best_match
-
-        # 2단계: TF-IDF 유사도 폴백
-        tfidf_results = self.tfidf_matcher.find_best_match(
-            query, category=category, top_k=1
-        )
-        if tfidf_results and tfidf_results[0]["score"] >= TFIDF_SCORE_THRESHOLD:
-            return tfidf_results[0]["item"]
-
-        # 카테고리 필터 없이 전체 검색 폴백
-        if category:
-            tfidf_results = self.tfidf_matcher.find_best_match(
-                query, category=None, top_k=1
-            )
-            if tfidf_results and tfidf_results[0]["score"] >= TFIDF_SCORE_THRESHOLD:
-                return tfidf_results[0]["item"]
-
-        # 기존 키워드 매칭이라도 최소 기준을 충족하면 반환
-        if best_score >= 1 and best_keyword_hits >= MIN_KEYWORD_HITS:
-            return best_match
+        faq_id = self.question_matcher.match(query)
+        if faq_id:
+            return self.faq_by_id[faq_id]
 
         # 3단계: 벡터 검색 (의미론적 매칭)
         if self.vector_search_enabled:
@@ -794,7 +743,7 @@ class BondedExhibitionChatbot:
 
         # 5단계: FAQ 매칭
         escalation = check_escalation(processed_query)
-        faq_match = self.find_matching_faq(processed_query, primary_category)
+        faq_match = self.find_matching_faq(query, primary_category)
 
         # 6단계: 정책 평가
         policy_decision = evaluate_policy(intent_id, processed_query)

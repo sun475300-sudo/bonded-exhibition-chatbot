@@ -366,6 +366,7 @@ _faq_cache: dict = {}
 
 def _refresh_faq_cache():
     """Load FAQ data into memory and pre-build TF-IDF index."""
+    chatbot.rebuild_question_index()
     _faq_cache["items"] = list(chatbot.faq_items)
     _faq_cache["tfidf_matcher"] = chatbot.tfidf_matcher
 

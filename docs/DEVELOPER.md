@@ -6,7 +6,7 @@
 web_server.py (Flask)
   ├── src/chatbot.py        ← 메인 진입점
   │     ├── classifier.py   ← 키워드 분류 (10 카테고리)
-  │     ├── similarity.py   ← TF-IDF 폴백 매칭
+  │     ├── question_matcher.py ← 등록된 질문과의 유사도로 FAQ 찾기
   │     ├── escalation.py   ← 에스컬레이션 5규칙
   │     ├── session.py      ← 멀티턴 세션
   │     ├── validator.py    ← 확인 질문 관리
@@ -33,7 +33,7 @@ python web_server.py --port 8080 --debug  # 디버그 서버
 
 1. `web_server.py` → 입력 살균 + Rate Limit
 2. `classifier.py` → 10개 카테고리 분류 (도메인 우선순위)
-3. `chatbot.py` → 에스컬레이션 체크 → FAQ 매칭 (키워드 → TF-IDF)
+3. `chatbot.py` → 에스컬레이션 체크 → FAQ 매칭 (같은 질문 → 질문 유사도)
 4. `response_builder.py` → 결론/설명/근거/면책 조립
 5. `logger_db.py` → 로그 저장
 6. `translator.py` → 다국어 변환 (요청 시)

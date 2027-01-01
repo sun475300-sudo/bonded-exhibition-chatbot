@@ -113,7 +113,7 @@ bonded-exhibition-chatbot/
 |---|---|
 | Language | Python 3.11 or newer |
 | Servers | Flask (web pages), FastAPI (newer API) |
-| Finding answers | Keywords, TF-IDF, BM25 and question variants. With Sentence Transformers installed, it also finds questions with a similar meaning. |
+| Finding answers | Compares your question with registered questions, character by character. If it is not sure, it does not answer. With Sentence Transformers installed, it also finds questions with a similar meaning. |
 | Storage | SQLite and JSON files |
 | Deployment and tests | Docker, GitHub Actions, pytest |
 

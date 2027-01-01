@@ -101,12 +101,11 @@ pytest tests/test_llm_fallback.py::TestResponseCache -v
 
 The chatbot processes queries in this order:
 
-1. **Keyword Matching** - Does query contain FAQ keywords?
-2. **TF-IDF Matching** - How lexically similar to FAQ?
-3. **BM25 Ranking** - Alternative lexical similarity
-4. **Vector Search** - Semantic/embedding similarity (0.65+ threshold)
-5. **LLM Fallback** - AI-powered response with FAQ context
-6. **Unknown Response** - If all above fail
+1. **Registered Question** - Same as an FAQ question or variant?
+2. **Question Similarity** - Close enough to one FAQ, and clearly closer than the next?
+3. **Vector Search** - Semantic/embedding similarity (0.65+ threshold)
+4. **LLM Fallback** - AI-powered response with FAQ context
+5. **Unknown Response** - If all above fail
 
 ## Key Thresholds
 
