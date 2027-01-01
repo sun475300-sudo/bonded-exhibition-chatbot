@@ -384,6 +384,27 @@ class TestStartStop:
         self.scheduler.start()
         assert self.scheduler._thread is thread1
 
+    def test_workers_share_state_and_do_not_repeat_a_minute(self):
+        other = TaskScheduler(db_path=self.tmp.name)  # 같은 DB를 쓰는 다른 워커
+        runs = []
+        for worker in (self.scheduler, other):
+            worker.register_task("job", lambda: runs.append(1), "* * * * *")
+        now = datetime(2027, 1, 1, 2, 0, 10)
+
+        self.scheduler._check_and_run(now)
+        other._check_and_run(now + timedelta(seconds=30))  # 같은 분에 이어받음
+        assert len(runs) == 1
+        assert other.get_task_status("job")["success_count"] == 1
+
+        self.scheduler.set_task_enabled("job", False)  # 다른 워커에서 꺼도 적용된다
+        other._check_and_run(now + timedelta(minutes=1))
+        assert len(runs) == 1
+        assert other.list_tasks()[0]["enabled"] is False
+
+        other.set_task_enabled("job", True)
+        other._check_and_run(now + timedelta(minutes=2))
+        assert len(runs) == 2
+
     def test_start_exclusive_waits_for_the_lock(self):
         fcntl = pytest.importorskip("fcntl")
         lock_path = f"{self.tmp.name}-lock"

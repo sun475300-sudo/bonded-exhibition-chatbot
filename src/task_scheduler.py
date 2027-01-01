@@ -210,6 +210,14 @@ class TaskScheduler:
                 CREATE INDEX IF NOT EXISTS idx_exec_log_task
                 ON execution_log(task_name, started_at)
             """)
+            # 여러 워커가 함께 보는 값: 켜짐 여부와 마지막으로 예약 실행한 분
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS task_state (
+                    task_name TEXT PRIMARY KEY,
+                    enabled INTEGER,
+                    last_minute TEXT
+                )
+            """)
             conn.commit()
         finally:
             conn.close()
@@ -231,9 +239,6 @@ class TaskScheduler:
                 "func": func,
                 "cron_expr": cron_expr,
                 "enabled": enabled,
-                "last_run": None,
-                "success_count": 0,
-                "fail_count": 0,
             }
         logger.info(f"Task registered: {name} ({cron_expr}), enabled={enabled}")
 
@@ -252,6 +257,25 @@ class TaskScheduler:
             del self._tasks[name]
         logger.info(f"Task unregistered: {name}")
 
+    def _read_state(self):
+        """워커들이 공유하는 DB에서 작업별 켜짐 여부와 실행 횟수를 읽는다."""
+        conn = sqlite3.connect(self.db_path)
+        try:
+            enabled = dict(conn.execute(
+                "SELECT task_name, enabled FROM task_state WHERE enabled IS NOT NULL"
+            ))
+            runs = {
+                row[0]: row[1:]
+                for row in conn.execute("""
+                    SELECT task_name, MAX(started_at),
+                           SUM(status = 'success'), SUM(status = 'error')
+                    FROM execution_log GROUP BY task_name
+                """)
+            }
+        finally:
+            conn.close()
+        return enabled, runs
+
     def list_tasks(self):
         """등록된 모든 작업 목록을 반환한다.
 
@@ -259,8 +283,10 @@ class TaskScheduler:
             list[dict]: 작업 정보 리스트
         """
         result = []
+        enabled, runs = self._read_state()
         with self._lock:
             for name, task in self._tasks.items():
+                last_run, success_count, fail_count = runs.get(name, (None, 0, 0))
                 try:
                     next_time = CronParser.next_run(task["cron_expr"])
                     next_run_str = next_time.strftime("%Y-%m-%d %H:%M")
@@ -270,11 +296,11 @@ class TaskScheduler:
                 result.append({
                     "name": name,
                     "cron_expr": task["cron_expr"],
-                    "enabled": task["enabled"],
-                    "last_run": task["last_run"],
+                    "enabled": bool(enabled.get(name, task["enabled"])),
+                    "last_run": last_run,
                     "next_run": next_run_str,
-                    "success_count": task["success_count"],
-                    "fail_count": task["fail_count"],
+                    "success_count": success_count,
+                    "fail_count": fail_count,
                 })
         return result
 
@@ -310,11 +336,6 @@ class TaskScheduler:
 
             self._log_execution(name, started_str, finished_str, "success", result_str, None)
 
-            with self._lock:
-                if name in self._tasks:
-                    self._tasks[name]["last_run"] = started_str
-                    self._tasks[name]["success_count"] += 1
-
             logger.info(f"Task '{name}' completed successfully")
             return {"status": "success", "result": result_str}
 
@@ -324,11 +345,6 @@ class TaskScheduler:
             error_str = traceback.format_exc()
 
             self._log_execution(name, started_str, finished_str, "error", None, error_str)
-
-            with self._lock:
-                if name in self._tasks:
-                    self._tasks[name]["last_run"] = started_str
-                    self._tasks[name]["fail_count"] += 1
 
             logger.error(f"Task '{name}' failed: {e}")
             return {"status": "error", "error": str(e)}
@@ -397,6 +413,8 @@ class TaskScheduler:
             if name not in self._tasks:
                 raise KeyError(f"Task not found: {name}")
             task = self._tasks[name]
+            enabled, runs = self._read_state()
+            last_run, success_count, fail_count = runs.get(name, (None, 0, 0))
 
             try:
                 next_time = CronParser.next_run(task["cron_expr"])
@@ -407,11 +425,11 @@ class TaskScheduler:
             return {
                 "name": name,
                 "cron_expr": task["cron_expr"],
-                "enabled": task["enabled"],
-                "last_run": task["last_run"],
+                "enabled": bool(enabled.get(name, task["enabled"])),
+                "last_run": last_run,
                 "next_run": next_run_str,
-                "success_count": task["success_count"],
-                "fail_count": task["fail_count"],
+                "success_count": success_count,
+                "fail_count": fail_count,
             }
 
     def start(self):
@@ -464,23 +482,39 @@ class TaskScheduler:
     def _check_and_run(self, now=None):
         """현재 시각에 실행할 작업을 확인하고 실행한다."""
         now = now or datetime.now()
+        enabled, _ = self._read_state()
         with self._lock:
             tasks_snapshot = [
                 (name, dict(task))
                 for name, task in self._tasks.items()
-                if task["enabled"]
+                if enabled.get(name, task["enabled"])
             ]
 
         for name, task in tasks_snapshot:
             try:
-                if CronParser.matches(task["cron_expr"], now):
+                if CronParser.matches(task["cron_expr"], now) and self._claim_minute(name, now):
                     logger.info(f"Cron match for task '{name}', executing...")
                     self._execute_task(name, task)
             except Exception as e:
                 logger.error(f"Error checking task '{name}': {e}")
 
+    def _claim_minute(self, name, now):
+        """이 작업을 지금 분에 처음 실행하는 경우에만 True. 워커가 바뀌어도 두 번 실행하지 않는다."""
+        conn = sqlite3.connect(self.db_path)
+        try:
+            cursor = conn.execute(
+                """INSERT INTO task_state (task_name, last_minute) VALUES (?, ?)
+                   ON CONFLICT(task_name) DO UPDATE SET last_minute = excluded.last_minute
+                   WHERE last_minute IS NOT excluded.last_minute""",
+                (name, now.strftime("%Y-%m-%d %H:%M")),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+
     def set_task_enabled(self, name, enabled):
-        """작업의 활성화 상태를 변경한다.
+        """작업의 활성화 상태를 변경한다. 모든 워커에 적용되고 재시작해도 유지된다.
 
         Args:
             name: 작업 이름
@@ -492,7 +526,16 @@ class TaskScheduler:
         with self._lock:
             if name not in self._tasks:
                 raise KeyError(f"Task not found: {name}")
-            self._tasks[name]["enabled"] = enabled
+        conn = sqlite3.connect(self.db_path)
+        try:
+            conn.execute(
+                """INSERT INTO task_state (task_name, enabled) VALUES (?, ?)
+                   ON CONFLICT(task_name) DO UPDATE SET enabled = excluded.enabled""",
+                (name, int(enabled)),
+            )
+            conn.commit()
+        finally:
+            conn.close()
         logger.info(f"Task '{name}' enabled={enabled}")
 
 
