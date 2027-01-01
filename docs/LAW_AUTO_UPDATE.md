@@ -9,7 +9,10 @@ refreshed on the same schedule.
 
 ## How it works
 
-When the chatbot starts, call:
+**The server does not start this scheduler.** `web_server.py` only exposes
+the manual admin endpoints below, because a sync rewrites
+`data/legal_references.json` without human review. To run it on a schedule,
+either use the external scheduler described below or call:
 
 ```python
 from src.chatbot import BondedExhibitionChatbot
@@ -45,31 +48,37 @@ All sync activity is appended to `logs/law_auto_update.log`.
 | `LAW_AUTO_UPDATE_INITIAL_DELAY`  | `5`                                  | Seconds to wait before the first run after process start.          |
 | `LAW_AUTO_UPDATE_LOG`            | `<repo>/logs/law_auto_update.log`    | Plain text log appended by the scheduler.                          |
 | `LAW_API_OC`                     | unset                                | Optional API key (email ID) for higher-rate access to law.go.kr.   |
-| `ADMIN_TOKEN`                    | unset                                | Required to call the admin endpoints below.                         |
 
 ## Admin endpoints
 
-Wire the routes onto your Flask app:
-
-```python
-from src.law_sync_admin import register_law_sync_routes
-register_law_sync_routes(app)
-```
+`web_server.py` registers these routes at startup:
 
 | Method | Path                              | Purpose                                          |
 |--------|-----------------------------------|--------------------------------------------------|
 | GET    | `/api/admin/law-sync/status`      | Current scheduler state, last/next run, errors. |
-| POST   | `/api/admin/law-sync/refresh`     | Trigger one sync cycle immediately.             |
+| POST   | `/api/admin/law-sync/refresh`     | Sync once now and rebuild the search index.     |
 
-Both routes require `Authorization: Bearer <ADMIN_TOKEN>`. If
-`ADMIN_TOKEN` is unset the endpoints return **503** (locked).
+Both routes use the same admin login as every other admin route.
 
 ```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-     http://localhost:5000/api/admin/law-sync/status
-curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
-     http://localhost:5000/api/admin/law-sync/refresh
+TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
+     -d '{"username":"<admin id>","password":"<password>"}' \
+     http://localhost:8080/api/auth/login | python -c "import json,sys;print(json.load(sys.stdin)['token'])")
+curl -H "Authorization: Bearer $TOKEN" \
+     http://localhost:8080/api/admin/law-sync/status
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+     http://localhost:8080/api/admin/law-sync/refresh
 ```
+
+`refresh` returns **409** when a sync is already running in the same process
+and **500** when nothing could be fetched. If only some items failed, the
+response is **200** with `"status": "partial"` and the count in `error`.
+
+With several server processes (gunicorn workers), only the process that
+handled the request rebuilds its index and remembers the last run. Restart
+the server to apply the new text everywhere. `GET
+/api/admin/law-sync/admrul/history` reads the shared database, so it is the
+same in every process.
 
 ## Windows Task Scheduler (external scheduler)
 

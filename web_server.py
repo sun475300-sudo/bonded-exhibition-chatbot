@@ -1962,6 +1962,8 @@ def admin_law_updates_acknowledge():
 # --- 국가법령정보센터 API 동기화 ---
 from src.law_api_sync import LawSyncManager  # noqa: E402
 from src.law_api_admrul import AdmRulSyncManager  # noqa: E402
+from src.law_auto_updater import LawAutoUpdater  # noqa: E402
+from src.law_sync_admin import register_law_sync_routes  # noqa: E402
 law_sync_db = os.path.join(RUNTIME_DATA_DIR, "law_sync.db")
 law_sync_manager = LawSyncManager(db_path=law_sync_db)
 admrul_sync_manager = AdmRulSyncManager(db_path=law_sync_db)
@@ -2032,6 +2034,20 @@ def admin_admrul_sync_history():
     """행정규칙 동기화 이력."""
     limit = request.args.get("limit", 50, type=int)
     return jsonify({"history": admrul_sync_manager.get_history(limit=limit)})
+
+
+# 수동 동기화 전용이다. 주기적 자동 갱신은 시작하지 않는다(docs/LAW_AUTO_UPDATE.md).
+register_law_sync_routes(
+    app,
+    auth_required=jwt_auth.require_auth(),
+    updater=LawAutoUpdater(
+        enabled=False,
+        log_path=os.path.join(RUNTIME_LOG_DIR, "law_auto_update.log"),
+        admrul_manager=admrul_sync_manager,
+        law_manager=law_sync_manager,
+    ),
+    on_synced=chatbot.refresh_admrul_index,
+)
 
 
 @app.route("/api/admin/backup", methods=["POST"])
