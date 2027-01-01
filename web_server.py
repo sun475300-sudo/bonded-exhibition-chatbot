@@ -54,6 +54,8 @@ from src.faq_file import faq_file_version
 from src.faq_manager import FAQManager
 from src.faq_io import FAQImporter, FAQExporter
 from src.faq_diff import FAQDiffEngine
+from src.pii_redactor import redact
+from src.query_retention import delete_old_queries
 from src.tenant_manager import TenantManager
 from src.trusted_proxy import TrustedProxyFix
 from src.webhook_manager import WebhookManager
@@ -263,6 +265,12 @@ task_scheduler = create_default_scheduler(
 # 매시 정각 알림 규칙 확인
 task_scheduler.register_task(
     "alert_check", lambda: run_alert_checks(alert_rule_engine), "0 * * * *"
+)
+# 매일 03:30 보관 기간(90일)이 지난 질문 기록 삭제
+task_scheduler.register_task(
+    "delete_old_queries",
+    lambda: delete_old_queries(RUNTIME_DATA_DIR, RUNTIME_LOG_DIR),
+    "30 3 * * *",
 )
 
 
@@ -737,7 +745,7 @@ def chat():
         if sentiment_escalation and escalation is None:
             escalation = {"target": "customer_support", "reason": "negative_sentiment"}
 
-        logger.info(f"질문: {query[:50]}... | 분류: {categories[0]} | 에스컬레이션: {escalation is not None}")
+        logger.info(f"질문: {redact(query)[:50]}... | 분류: {categories[0]} | 에스컬레이션: {escalation is not None}")
 
         primary_category = categories[0] if categories else "GENERAL"
         is_escalation = escalation is not None
@@ -770,7 +778,7 @@ def chat():
                 response_preview=answer,
             )
             event_type = "escalation" if is_escalation else ("query" if faq_match else "unmatched")
-            realtime_monitor.record_event(event_type, {"query": query, "category": primary_category})
+            realtime_monitor.record_event(event_type, {"query": redact(query), "category": primary_category})
             # 사용자 추천 시스템에 질문 기록
             if session_id:
                 user_recommender.record_query(session_id, query, primary_category, faq_id)
