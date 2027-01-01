@@ -48,7 +48,7 @@ python -m pytest tests/e2e/test_faq_matching_accuracy.py -s
 | POST | `/api/v1/feedback` | 피드백 저장 |
 | GET | `/api/v1/admin/stats` | 통계 (JWT 필요) |
 | GET | `/api/v1/admin/faq` | FAQ 관리 (JWT 필요) |
-| GET | `/api/v1/admin/matching/explain` | 앙상블 신호 설명 |
+| GET | `/api/v1/admin/matching/explain` | 앙상블 신호 설명 (JWT 필요) |
 
 ---
 

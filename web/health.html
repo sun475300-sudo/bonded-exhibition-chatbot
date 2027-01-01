@@ -173,10 +173,18 @@
 
         async function fetchHealth() {
             try {
+                const token = localStorage.getItem('admin_token');
+                if (!token) { window.location.href = '/login'; return; }
+                const headers = { 'Authorization': 'Bearer ' + token };
                 const [healthRes, sysRes] = await Promise.all([
-                    fetch('/api/admin/health/detailed'),
-                    fetch('/api/admin/health/components')
+                    fetch('/api/admin/health/detailed', { headers }),
+                    fetch('/api/admin/health/components', { headers })
                 ]);
+                if (healthRes.status === 401 || sysRes.status === 401) {
+                    localStorage.removeItem('admin_token');
+                    window.location.href = '/login';
+                    return;
+                }
                 const health = await healthRes.json();
                 const components = await sysRes.json();
                 renderDashboard(health, components);
