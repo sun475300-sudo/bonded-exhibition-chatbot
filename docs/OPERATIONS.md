@@ -19,6 +19,7 @@ docker-compose up -d
 ### 프로덕션 배포 (nginx + gunicorn)
 ```bash
 pip install gunicorn
+export CHATBOT_TRUSTED_PROXIES=127.0.0.1  # 같은 서버의 nginx를 거칠 때
 gunicorn -c deploy/gunicorn_config.py web_server:app
 # nginx 설정: deploy/nginx.conf 참고
 ```

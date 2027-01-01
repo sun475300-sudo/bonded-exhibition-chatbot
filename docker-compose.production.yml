@@ -21,6 +21,7 @@ services:
       - CHATBOT_LOG_LEVEL=INFO
       - CHATBOT_DB_PATH=logs/chat_logs.db
       - REDIS_URL=redis://redis:6379/0
+      - CHATBOT_TRUSTED_PROXIES=nginx
       # API 키는 .env 파일에서 로드
       # - CHATBOT_API_KEYS=${CHATBOT_API_KEYS}
     depends_on:
