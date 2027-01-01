@@ -384,6 +384,23 @@ class TestStartStop:
         self.scheduler.start()
         assert self.scheduler._thread is thread1
 
+    def test_start_exclusive_waits_for_the_lock(self):
+        fcntl = pytest.importorskip("fcntl")
+        lock_path = f"{self.tmp.name}-lock"
+        other = open(lock_path, "w")  # 다른 워커가 먼저 맡은 상황
+        fcntl.flock(other, fcntl.LOCK_EX)
+        try:
+            waiting = self.scheduler.start_exclusive()
+            waiting.join(timeout=0.5)
+            assert self.scheduler._running is False
+
+            other.close()  # 맡은 워커가 끝나면 이어받는다
+            waiting.join(timeout=5)
+            assert self.scheduler._running is True
+        finally:
+            other.close()
+            os.unlink(lock_path)
+
 
 class TestDefaultScheduler:
     """기본 스케줄러 생성 테스트."""

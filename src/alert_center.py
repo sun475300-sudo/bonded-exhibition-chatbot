@@ -195,6 +195,8 @@ class AlertRuleEngine:
             return None
 
         stats = self.satisfaction_tracker.get_satisfaction_stats()
+        if stats.get("total_queries") == 0:
+            return None  # 기록이 없을 때의 평균 0점은 만족도 하락이 아니다
         avg_score = stats.get("avg_satisfaction_score", 1.0)
 
         if avg_score < threshold:
@@ -226,10 +228,22 @@ class AlertRuleEngine:
             )
         return None
 
-    def run_all_checks(self) -> list[dict]:
-        """Run all rule checks and return any alerts that were created."""
+    def run_all_checks(self, skip_unread: bool = False) -> list[dict]:
+        """Run all rule checks and return any alerts that were created.
+
+        With *skip_unread*, a rule is skipped while an alert of its category is still unread.
+        """
+        unread = set()
+        if skip_unread:
+            unread = {a["category"] for a in self.alert_center.get_alerts(unread_only=True, limit=1000)}
         results = []
-        for check_fn in (self.check_unmatched_surge, self.check_satisfaction_drop, self.check_faq_quality):
+        for category, check_fn in (
+            ("unmatched_surge", self.check_unmatched_surge),
+            ("satisfaction_drop", self.check_satisfaction_drop),
+            ("faq_quality", self.check_faq_quality),
+        ):
+            if category in unread:
+                continue
             result = check_fn()
             if result is not None:
                 results.append(result)

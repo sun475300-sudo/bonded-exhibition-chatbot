@@ -10,10 +10,21 @@ class FAQQualityChecker:
         Args:
             faq_items: List of FAQ dicts. Each should have at minimum:
                 id, question, answer, keywords, category, and optionally legal_basis.
-            legal_refs: Legal reference data -- either a list of dicts with "id" keys,
-                or a dict keyed by reference id.
+            legal_refs: Legal reference data -- a list of dicts with "id" keys,
+                a dict keyed by reference id, or the contents of
+                legal_references.json ({"references": [...]}).
         """
         self.faq_items = faq_items
+
+        if isinstance(legal_refs, dict) and isinstance(legal_refs.get("references"), list):
+            legal_refs = legal_refs["references"]
+
+        # FAQ의 법령 근거는 id가 아니라 "관세법 제190조"처럼 법령명으로 적혀 있다
+        self._law_names: set[str] = {
+            ref["law_name"]
+            for ref in (legal_refs if isinstance(legal_refs, list) else [])
+            if isinstance(ref, dict) and ref.get("law_name")
+        }
 
         # Normalize legal_refs to a set of valid ids
         if isinstance(legal_refs, dict):
@@ -170,7 +181,7 @@ class FAQQualityChecker:
                 continue
 
             invalid = [
-                str(ref) for ref in refs if str(ref) not in self._legal_ref_ids
+                str(ref) for ref in refs if not self._is_known_ref(str(ref))
             ]
             if invalid:
                 issues.append({
@@ -179,6 +190,15 @@ class FAQQualityChecker:
                 })
 
         return issues
+
+    def _is_known_ref(self, ref: str) -> bool:
+        """data_validator와 같은 기준: 등록된 법령명이 있거나 관세청 FAQ·안내이면 유효하다."""
+        return (
+            ref in self._legal_ref_ids
+            or any(name in ref for name in self._law_names)
+            or "FAQ" in ref
+            or "안내" in ref
+        )
 
     def check_answer_consistency(self) -> list[dict]:
         """Find FAQs with answers shorter than 20 chars or missing key phrases.

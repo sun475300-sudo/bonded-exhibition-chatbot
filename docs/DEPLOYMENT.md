@@ -67,8 +67,12 @@ CHATBOT_LOG_LEVEL=INFO
 CHATBOT_DB_PATH=logs/chat_logs.db
 
 # 선택 (LLM 연동 시)
-ANTHROPIC_API_KEY=sk-ant-xxx
+CHATBOT_LLM_API_KEY=sk-ant-xxx
 CHATBOT_API_KEYS=key1,key2
+
+# 선택 (알림과 예약 작업, 자세한 내용은 RUNBOOK.md)
+SLACK_WEBHOOK_URL=
+CHATBOT_SCHEDULER=on
 
 # Gunicorn 튜닝
 GUNICORN_WORKERS=4

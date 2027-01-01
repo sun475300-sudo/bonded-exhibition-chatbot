@@ -51,6 +51,13 @@ def post_fork(server, worker):
     server.log.info(f"Worker spawned (pid: {worker.pid})")
 
 
+def post_worker_init(worker):
+    """예약 작업 시작. 워커가 여러 개여도 하나에서만 실행된다."""
+    from web_server import start_task_scheduler
+
+    start_task_scheduler()
+
+
 def on_exit(server):
     """서버 종료 시 로깅."""
     server.log.info("Shutting down gracefully...")

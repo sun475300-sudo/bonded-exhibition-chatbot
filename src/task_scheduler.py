@@ -13,6 +13,11 @@ import time
 import traceback
 from datetime import datetime, timedelta
 
+try:
+    import fcntl
+except ImportError:  # Windows는 gunicorn을 쓰지 않아 서버 프로세스가 하나다
+    fcntl = None
+
 logger = logging.getLogger("task_scheduler")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -410,7 +415,7 @@ class TaskScheduler:
             }
 
     def start(self):
-        """스케줄러를 시작한다 (60초 간격으로 작업 확인)."""
+        """스케줄러를 시작한다 (매분 작업 확인)."""
         if self._running:
             return
 
@@ -418,6 +423,22 @@ class TaskScheduler:
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
         logger.info("TaskScheduler started")
+
+    def start_exclusive(self):
+        """같은 DB를 쓰는 프로세스 중 하나에서만 스케줄러를 시작한다.
+
+        나머지는 잠금을 기다리다가, 맡은 프로세스가 끝나면 이어받는다.
+        """
+        def wait_and_start():
+            if fcntl:
+                # 파일이 닫히면 잠금이 풀리므로 프로세스가 끝날 때까지 열어 둔다
+                self._lock_file = open(f"{self.db_path}-lock", "w")
+                fcntl.flock(self._lock_file, fcntl.LOCK_EX)
+            self.start()
+
+        thread = threading.Thread(target=wait_and_start, daemon=True)
+        thread.start()
+        return thread
 
     def stop(self):
         """스케줄러를 중지한다."""
@@ -430,20 +451,19 @@ class TaskScheduler:
     def _run_loop(self):
         """메인 스케줄러 루프."""
         while self._running:
+            now = datetime.now()
             try:
-                self._check_and_run()
+                self._check_and_run(now)
             except Exception as e:
                 logger.error(f"Scheduler loop error: {e}")
 
-            # Sleep in small increments so stop() works quickly
-            for _ in range(60):
-                if not self._running:
-                    break
+            # 분이 바뀔 때까지 기다린다. 60초씩 쉬면 조금씩 밀려 한 분을 건너뛸 수 있다
+            while self._running and datetime.now().replace(second=0, microsecond=0) <= now:
                 time.sleep(1)
 
-    def _check_and_run(self):
+    def _check_and_run(self, now=None):
         """현재 시각에 실행할 작업을 확인하고 실행한다."""
-        now = datetime.now()
+        now = now or datetime.now()
         with self._lock:
             tasks_snapshot = [
                 (name, dict(task))
