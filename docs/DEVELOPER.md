@@ -26,6 +26,7 @@ git clone 후
 pip install -r requirements.txt
 python -m pytest tests/ -v     # 테스트
 python scripts/simulator.py --test     # 시뮬레이터
+python scripts/check_faq_concurrent_save.py http://127.0.0.1:8080  # 시험용 서버에서 FAQ 동시 저장 확인
 python web_server.py --port 8080 --debug  # 디버그 서버
 ```
 
