@@ -87,3 +87,17 @@ jobs:
           sleep 10
           curl -f http://localhost:8080/api/health || exit 1
           docker stop test-chatbot
+
+      - name: 컨테이너에서 FAQ 동시 저장 확인
+        run: |
+          check() {
+            docker run -d --name "$1" -e JWT_SECRET_KEY=ci-only -v "$2:/app/data" bonded-chatbot:test
+            timeout 60 sh -c "until docker exec $1 curl -fs http://127.0.0.1:8080/api/health > /dev/null; do sleep 1; done"
+            docker top "$1" -eo pid,args
+            docker exec "$1" python scripts/check_faq_concurrent_save.py http://127.0.0.1:8080
+            docker rm -f "$1"
+          }
+          cp -r data "$RUNNER_TEMP/faq-data"
+          chmod -R a+rwX "$RUNNER_TEMP/faq-data"
+          check faq-volume faq-data                   # docker-compose.yml처럼 볼륨에 저장
+          check faq-folder "$RUNNER_TEMP/faq-data"    # docker-compose.dev.yml처럼 폴더에 저장
