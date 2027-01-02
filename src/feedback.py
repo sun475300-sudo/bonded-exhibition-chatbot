@@ -8,6 +8,8 @@ import sqlite3
 import threading
 from datetime import datetime
 
+from src.pii_redactor import redact
+
 
 class FeedbackManager:
     """사용자 피드백을 SQLite에 저장하고 통계를 조회하는 클래스."""
@@ -61,7 +63,7 @@ class FeedbackManager:
         cursor = conn.execute(
             """INSERT INTO feedback (query_id, timestamp, rating, comment)
                VALUES (?, ?, ?, ?)""",
-            (query_id, timestamp, rating, comment or ""),
+            (query_id, timestamp, rating, redact(comment or "")),
         )
         conn.commit()
         return cursor.lastrowid

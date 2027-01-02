@@ -8,6 +8,8 @@ import sqlite3
 import time
 from contextlib import contextmanager
 
+from src.pii_redactor import redact
+
 
 class UserRecommender:
     """사용자 질문 이력 기반 개인화 FAQ 추천 클래스."""
@@ -78,7 +80,7 @@ class UserRecommender:
             conn.execute(
                 "INSERT INTO query_history (session_id, query, category, faq_id, timestamp) "
                 "VALUES (?, ?, ?, ?, ?)",
-                (session_id, query, category, faq_id, time.time()),
+                (session_id, redact(query), category, faq_id, time.time()),
             )
 
     def get_recommendations(self, session_id: str, top_n: int = 5) -> list[dict]:

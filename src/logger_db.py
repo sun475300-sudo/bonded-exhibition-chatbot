@@ -8,6 +8,8 @@ import sqlite3
 import threading
 from datetime import datetime, timedelta
 
+from src.pii_redactor import redact
+
 
 class ChatLogger:
     """챗봇 질문/응답 로그를 SQLite에 저장하고 조회하는 클래스."""
@@ -46,7 +48,8 @@ class ChatLogger:
         """질문 로그를 저장한다."""
         conn = self._get_conn()
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        preview = response_preview[:200] if response_preview else None
+        query = redact(query)
+        preview = redact(response_preview)[:200] if response_preview else None
         conn.execute(
             """INSERT INTO chat_logs
                (timestamp, query, category, faq_id, is_escalation, response_preview)
