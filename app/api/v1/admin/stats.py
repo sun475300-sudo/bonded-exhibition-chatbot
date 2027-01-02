@@ -1,6 +1,6 @@
 """통계 Admin API."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from app.models.common import APIResponse
 
 import structlog
@@ -11,9 +11,12 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 @router.get("/stats", response_model=APIResponse[dict])
-async def get_stats() -> APIResponse[dict]:
-    """기본 통계 (Phase 5에서 DB 연결 완성)."""
+async def get_stats(request: Request) -> APIResponse[dict]:
+    """저장된 질문과 평가의 통계."""
     return APIResponse(
         success=True,
-        data={"message": "Phase 5에서 DB 연결 완성 예정"},
+        data={
+            "chat": await request.app.state.chat_log_repo.get_stats(),
+            "feedback": await request.app.state.feedback_repo.get_stats(),
+        },
     )

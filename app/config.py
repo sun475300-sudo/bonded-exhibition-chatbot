@@ -1,5 +1,12 @@
+import os
 from functools import lru_cache
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _runtime_path(path: str) -> str:
+    """기존 챗봇(web_server.py)과 같은 폴더를 쓴다."""
+    return os.path.join(os.environ.get("CHATBOT_RUNTIME_DIR", ""), path)
 
 
 class Settings(BaseSettings):
@@ -16,8 +23,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
 
-    chat_log_db: str = "logs/chat_logs.db"
-    feedback_db: str = "logs/feedback.db"
+    chat_log_db: str = Field(default_factory=lambda: _runtime_path("logs/chat_logs.db"))
+    feedback_db: str = Field(default_factory=lambda: _runtime_path("logs/feedback.db"))
 
     matching_config_path: str = "config/matching.yaml"
 
