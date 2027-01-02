@@ -268,7 +268,7 @@ class TestAuditAPIEndpoints:
         # First create some audit entries via an admin action
         # Login creates an audit entry
         client.post("/api/auth/login", json={
-            "username": "admin", "password": "admin123",
+            "username": "admin", "password": "test-only-password",
         })
         res = client.get("/api/admin/audit")
         assert res.status_code == 200

@@ -1,14 +1,21 @@
 """Global test fixtures - ensures data files are restored after tests."""
 
+import json
 import os
 import shutil
 import tempfile
+
+from src.auth import hash_password
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 FAQ_PATH = os.path.join(DATA_DIR, "faq.json")
 _faq_backup_content = None
 _runtime_dir = tempfile.mkdtemp(prefix="bonded-chatbot-tests-")
 os.environ["CHATBOT_RUNTIME_DIR"] = _runtime_dir
+# 시험에서만 쓰는 관리자 계정
+os.environ["ADMIN_USERS"] = json.dumps(
+    [{"username": "admin", "password_hash": hash_password("test-only-password"), "role": "admin"}]
+)
 
 
 def pytest_configure(config):

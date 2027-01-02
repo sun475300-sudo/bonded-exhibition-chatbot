@@ -162,11 +162,19 @@ http://localhost:8080
 
 ### 5-1. 관리자 로그인
 
-1. 브라우저에서 `http://챗봇서버주소:8080/admin` 접속
-2. 기본 로그인 정보:
-   - 아이디: `admin`
-   - 비밀번호: `admin123`
-3. **중요!** 로그인 후 반드시 비밀번호를 변경하세요
+1. 서버를 켜기 전에 `.env`에 `JWT_SECRET`과 `ADMIN_USERS`를 넣습니다. 만드는 방법은 `.env.example`에 있습니다. 기본 계정은 없으며, 넣지 않으면 관리자로 로그인할 수 없습니다.
+   Docker 없이 `python web_server.py`로 켜면 `.env`를 읽지 않으므로, 같은 창에서 먼저 환경 변수로 넣습니다.
+   ```bash
+   # Linux
+   export JWT_SECRET='만든 키'
+   export ADMIN_USERS='[{"username":"아이디","password_hash":"만든 해시","role":"admin"}]'
+   ```
+   ```powershell
+   # Windows PowerShell
+   $env:JWT_SECRET = '만든 키'
+   $env:ADMIN_USERS = '[{"username":"아이디","password_hash":"만든 해시","role":"admin"}]'
+   ```
+2. 브라우저에서 `http://챗봇서버주소:8080/admin`에 접속해 직접 정한 아이디와 비밀번호로 로그인합니다.
 
 ### 5-2. 관리자 페이지에서 할 수 있는 것
 

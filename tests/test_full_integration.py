@@ -82,10 +82,10 @@ def faq_backup():
 
 
 def _get_token(c):
-    """Login as default admin and return JWT token."""
+    """Login as the test admin and return JWT token."""
     res = c.post("/api/auth/login", json={
         "username": "admin",
-        "password": "admin123",
+        "password": "test-only-password",
     })
     return res.get_json()["token"]
 
@@ -781,7 +781,7 @@ class TestSecurityComprehensive:
         """Successful login returns a JWT token."""
         res = auth_client.post("/api/auth/login", json={
             "username": "admin",
-            "password": "admin123",
+            "password": "test-only-password",
         })
         assert res.status_code == 200
         data = res.get_json()
