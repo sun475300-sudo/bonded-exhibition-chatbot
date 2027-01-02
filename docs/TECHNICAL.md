@@ -70,6 +70,8 @@ python -m pytest tests/e2e/test_faq_matching_accuracy.py -s
 | GET | `/api/v1/admin/faq` | FAQ 관리 (JWT 필요) |
 | GET | `/api/v1/admin/matching/explain` | 앙상블 신호 설명 (JWT 필요) |
 
+새 API 서버(`app/`)도 질문과 평가를 `logs/chat_logs.db`, `logs/feedback.db`에 저장합니다. 개인정보는 가리고 저장하며, 90일이 지난 질문은 서버를 켤 때와 그 뒤 하루마다 지웁니다. 이 삭제는 `CHATBOT_SCHEDULER`와 관계없이 실행됩니다.
+
 ---
 
 ## 핵심 기능

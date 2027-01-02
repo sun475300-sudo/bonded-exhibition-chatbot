@@ -11,6 +11,7 @@ feedback 스키마:
 from datetime import datetime
 from typing import Any
 from app.repositories.base import AsyncDBPool
+from src.pii_redactor import redact
 
 import structlog
 
@@ -42,7 +43,7 @@ class FeedbackRepository:
         cur = await self._pool.execute(
             """INSERT INTO feedback (query_id, timestamp, rating, comment)
                VALUES (?, ?, ?, ?)""",
-            (query_id, timestamp, rating, comment or ""),
+            (query_id, timestamp, rating, redact(comment or "")),
         )
         await self._pool.commit()
         return cur.lastrowid or 0
