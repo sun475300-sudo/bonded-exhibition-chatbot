@@ -1,9 +1,8 @@
 """특허 질문 답변 품질 회귀 테스트.
 
-다음 3가지 버그가 재발하지 않도록 보호한다:
+다음 2가지 버그가 재발하지 않도록 보호한다:
   1. spell_corrector가 '신청/지정/등록' 같은 핵심 절차어를 자동 변환하던 문제
   2. synonym_resolver의 단일 음절 매핑(사/팔/빼/벌)이 부분 문자열 매치로 오작동하던 문제
-  3. korean_tokenizer DOMAIN_TERMS에 특허 복합명사가 빠져 분리되던 문제
 """
 
 import sys, os
@@ -12,7 +11,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import pytest
 from src.spell_corrector import correct_query, KNOWN_TERMS
 from src.synonym_resolver import expand_query, SYNONYMS
-from src.korean_tokenizer import KoreanTokenizer
 from src.classifier import get_primary_category
 
 
@@ -61,24 +59,6 @@ def test_kaengshin_still_appends_yeonjang():
     expanded = expand_query("특허 갱신 가능한가요")
     assert "갱신" in expanded
     assert "연장" in expanded
-
-
-# ---- BUG C: korean_tokenizer --------------------------------------------
-
-@pytest.mark.parametrize("term", [
-    "특허", "특허기간", "특허신청", "특허장소",
-    "특허취소", "특허연장", "특허신청서", "설치특허",
-])
-def test_patent_compounds_in_tokenizer_domain_terms(term):
-    """특허 핵심 복합명사는 토크나이저 도메인 사전에 포함되어야 한다."""
-    assert term in KoreanTokenizer.DOMAIN_TERMS, \
-        f"{term!r} must be in DOMAIN_TERMS"
-
-
-def test_tokenizer_keeps_teukheo_kigan_intact():
-    tk = KoreanTokenizer()
-    tokens = tk.tokenize("보세전시장 특허기간은 어떻게 되나요")
-    assert "특허기간" in tokens, f"got {tokens!r}"
 
 
 # ---- 통합 (E2E) — 카테고리 분류 골든셋 ----------------------------------

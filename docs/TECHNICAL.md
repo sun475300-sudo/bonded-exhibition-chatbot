@@ -81,7 +81,7 @@ python -m pytest tests/e2e/test_faq_matching_accuracy.py -s
 | 앙상블 FAQ 매칭 | 5개 신호 병렬 점수 → 가중합 융합  |
 | Hard-lock 매칭 | 정확 별칭·변형 ≥0.92 → 앙상블 우회 즉시 응답 |
 | Confidence 게이팅 | ≥0.55 직접 답변 · 0.35~0.55 명확화 · <0.35 담당 기관 안내 |
-| 한국어 NLP | 형태소 토크나이저 + 동의어 사전 + 오타 교정 |
+| 한국어 NLP | 동의어 사전 + 오타 교정 |
 | 벡터 시맨틱 검색 | sentence-transformers (미설치 시 graceful degrade) |
 | 멀티턴 대화 | 세션 기반 확인 질문, 30분 만료 |
 | 에스컬레이션 | 5개 규칙 기반 전문 담당자 연결 |
@@ -253,7 +253,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now bonded-chatbot
 | Backend (신규) | Python 3.11, FastAPI, uvicorn, Pydantic v2, structlog |
 | Backend (레거시) | Flask, gunicorn |
 | 앙상블 매칭 | BM25, TF-IDF, 벡터(sentence-transformers), 변형, 키워드 |
-| NLP | 형태소 토크나이저, 동의어 사전, 레벤슈타인 거리 교정 |
+| NLP | 동의어 사전, 레벤슈타인 거리 교정 |
 | DB | aiosqlite (비동기 SQLite) |
 | 인증 | JWT (HS256) |
 | 배포 | Docker, docker-compose, nginx |
