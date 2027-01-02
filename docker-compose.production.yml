@@ -17,6 +17,10 @@ services:
       - PYTHONUNBUFFERED=1
       - CHATBOT_PORT=8080
       - CHATBOT_HOST=0.0.0.0
+      # 관리자 로그인에 필요한 값. .env에서 읽는다
+      - ADMIN_USERS=${ADMIN_USERS:-}
+      - JWT_SECRET=${JWT_SECRET:-}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-}
       - CHATBOT_DEBUG=false
       - CHATBOT_LOG_LEVEL=INFO
       - CHATBOT_DB_PATH=logs/chat_logs.db
