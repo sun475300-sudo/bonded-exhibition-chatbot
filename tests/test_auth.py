@@ -1,6 +1,7 @@
 """JWT authentication tests."""
 
 import os
+import subprocess
 import sys
 import time
 
@@ -14,7 +15,6 @@ from src.auth import (  # noqa: E402
     verify_password,
     authenticate_user,
     _get_secret_key,
-    _DEFAULT_JWT_SECRET,
 )
 
 
@@ -25,9 +25,19 @@ class TestJWTSecretResolution:
         for k in ("JWT_SECRET", "JWT_SECRET_KEY", "FLASK_ENV", "ENV"):
             monkeypatch.delenv(k, raising=False)
 
-    def test_default_when_unset(self, monkeypatch):
+    def test_random_key_when_unset(self, monkeypatch, caplog):
+        """설정하지 않으면 소스에 적힌 값이 아니라 프로세스마다 다른 키를 쓴다."""
         self._clear(monkeypatch)
-        assert _get_secret_key() == _DEFAULT_JWT_SECRET
+        code = "from src.auth import _get_secret_key; print(_get_secret_key())"
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        others = {
+            subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, check=True).stdout
+            for _ in range(2)
+        }
+        assert len(others) == 2
+        with caplog.at_level("WARNING", logger="src.auth"):
+            assert _get_secret_key() == _get_secret_key()
+        assert "JWT_SECRET" in caplog.text
 
     def test_jwt_secret_legacy_envvar(self, monkeypatch):
         """`.env.example`이 안내한 JWT_SECRET이 적용되는지 (이전엔 무시되던 결함)."""
@@ -41,17 +51,6 @@ class TestJWTSecretResolution:
         monkeypatch.setenv("JWT_SECRET", "legacy")
         monkeypatch.setenv("JWT_SECRET_KEY", "preferred")
         assert _get_secret_key() == "preferred"
-
-    def test_production_warning_when_default(self, monkeypatch, caplog):
-        """FLASK_ENV=production + 미설정 시 WARNING 로그 + default 반환."""
-        import logging
-        self._clear(monkeypatch)
-        monkeypatch.setenv("FLASK_ENV", "production")
-        with caplog.at_level(logging.WARNING, logger="src.auth"):
-            val = _get_secret_key()
-        assert val == _DEFAULT_JWT_SECRET
-        assert any("JWT_SECRET" in r.message and "production" in r.message
-                   for r in caplog.records)
 
 
 class TestPasswordHashing:
@@ -157,35 +156,24 @@ class TestJWTTokenVerification:
 
 
 class TestAuthenticateUser:
-    def test_authenticate_default_admin(self):
-        # Clear ADMIN_USERS to use default
-        old_val = os.environ.pop("ADMIN_USERS", None)
-        try:
-            user = authenticate_user("admin", "admin123")
-            assert user is not None
-            assert user["username"] == "admin"
-            assert user["role"] == "admin"
-        finally:
-            if old_val is not None:
-                os.environ["ADMIN_USERS"] = old_val
+    def test_authenticate_configured_admin(self):
+        assert authenticate_user("admin", "test-only-password") == {"username": "admin", "role": "admin"}
 
     def test_authenticate_wrong_password(self):
-        old_val = os.environ.pop("ADMIN_USERS", None)
-        try:
-            user = authenticate_user("admin", "wrongpassword")
-            assert user is None
-        finally:
-            if old_val is not None:
-                os.environ["ADMIN_USERS"] = old_val
+        assert authenticate_user("admin", "wrongpassword") is None
 
     def test_authenticate_unknown_user(self):
-        old_val = os.environ.pop("ADMIN_USERS", None)
-        try:
-            user = authenticate_user("unknown", "admin123")
-            assert user is None
-        finally:
-            if old_val is not None:
-                os.environ["ADMIN_USERS"] = old_val
+        assert authenticate_user("unknown", "test-only-password") is None
+
+    @pytest.mark.parametrize("value", [None, "", "not json"])
+    def test_no_login_without_admin_users(self, monkeypatch, caplog, value):
+        """설정이 없거나 틀리면 기본 계정으로 열어 주지 않는다."""
+        monkeypatch.delenv("ADMIN_USERS")
+        if value is not None:
+            monkeypatch.setenv("ADMIN_USERS", value)
+        for password in ("admin123", "test-only-password", ""):
+            assert authenticate_user("admin", password) is None
+        assert "ADMIN_USERS" in caplog.text
 
 
 class TestLoginEndpoint:
@@ -207,7 +195,7 @@ class TestLoginEndpoint:
     def test_login_success(self, client):
         res = client.post("/api/auth/login", json={
             "username": "admin",
-            "password": "admin123",
+            "password": "test-only-password",
         })
         assert res.status_code == 200
         data = res.get_json()
@@ -258,7 +246,7 @@ class TestProtectedEndpoints:
     def _get_token(self, client):
         res = client.post("/api/auth/login", json={
             "username": "admin",
-            "password": "admin123",
+            "password": "test-only-password",
         })
         return res.get_json()["token"]
 

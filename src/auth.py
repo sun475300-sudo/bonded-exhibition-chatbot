@@ -8,12 +8,15 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import time
 from functools import wraps
 
 from flask import request, jsonify
+
+logger = logging.getLogger(__name__)
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -61,52 +64,30 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-# Default admin account (used when ADMIN_USERS env var is not set)
-_DEFAULT_ADMIN_HASH = hash_password("admin123")
-_DEFAULT_ADMIN_USERS = [
-    {"username": "admin", "password_hash": _DEFAULT_ADMIN_HASH, "role": "admin"}
-]
+# JWT 키를 설정하지 않았을 때 쓰는 임시 키. 시작할 때마다 새로 만든다.
+_RANDOM_JWT_SECRET = secrets.token_urlsafe(64)
 
 
 def _get_admin_users() -> list:
-    """Load admin users from ADMIN_USERS env var or use defaults."""
-    env_val = os.environ.get("ADMIN_USERS")
-    if env_val:
-        try:
-            return json.loads(env_val)
-        except (json.JSONDecodeError, TypeError):
-            import logging as _logging
-            _logging.getLogger(__name__).warning(
-                "ADMIN_USERS가 JSON 형식이 아니어서 적용되지 않았습니다. .env.example의 형식을 확인하세요."
-            )
-            return _DEFAULT_ADMIN_USERS
-    return _DEFAULT_ADMIN_USERS
-
-
-_DEFAULT_JWT_SECRET = "bonded-exhibition-chatbot-secret-key"  # noqa: S105
+    """Load admin users from the ADMIN_USERS env var. 없거나 형식이 틀리면 아무도 로그인할 수 없다."""
+    try:
+        users = json.loads(os.environ.get("ADMIN_USERS") or "[]")
+    except json.JSONDecodeError:
+        logger.warning("ADMIN_USERS가 JSON 형식이 아니어서 적용되지 않았습니다. .env.example의 형식을 확인하세요.")
+        return []
+    if not users:
+        logger.warning("ADMIN_USERS가 없어 관리자 로그인이 꺼져 있습니다. 만드는 방법은 .env.example에 있습니다.")
+    return users
 
 
 def _get_secret_key() -> str:
-    """Get the JWT secret key from env (JWT_SECRET_KEY 또는 JWT_SECRET) 또는 기본값.
-
-    .env.example은 `JWT_SECRET`을 안내하나 기존 코드는 `JWT_SECRET_KEY` 만 읽었음.
-    이 불일치로 사용자가 `.env`에 JWT_SECRET 설정해도 fallback이 적용되던 결함.
-    이제 양쪽 다 지원, JWT_SECRET_KEY 우선.
-
-    운영 환경(FLASK_ENV=production 또는 ENV=production)에서 기본값 사용 시 WARNING.
-    """
+    """JWT_SECRET_KEY 또는 JWT_SECRET을 읽는다(앞의 것 우선). 없으면 임시 키를 쓴다."""
     secret = os.environ.get("JWT_SECRET_KEY") or os.environ.get("JWT_SECRET")
     if not secret:
-        env = os.environ.get("FLASK_ENV") or os.environ.get("ENV") or ""
-        if env.lower() == "production":
-            import logging as _logging
-            _logging.getLogger(__name__).warning(
-                "JWT_SECRET_KEY (or JWT_SECRET) not set in production. "
-                "Using compiled default — JWT 토큰 위조 가능. "
-                "즉시 안전한 값으로 설정하세요: "
-                'python -c "import secrets;print(secrets.token_urlsafe(64))"'
-            )
-        return _DEFAULT_JWT_SECRET
+        logger.warning(
+            "JWT_SECRET이 없어 임시 키를 씁니다. 서버를 다시 시작하면 관리자가 다시 로그인해야 합니다."
+        )
+        return _RANDOM_JWT_SECRET
     return secret
 
 

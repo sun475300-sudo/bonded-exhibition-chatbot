@@ -53,7 +53,7 @@ curl http://localhost:8080/api/health
 - 답을 찾지 못한 질문의 비율은 예약 작업을 맡은 워커가 받은 질문만으로 계산합니다.
 - 관리자 API로 작업 하나를 끄면 모든 워커에 적용되고, 다시 켤 때까지 재시작해도 유지됩니다.
 - 예약 작업을 모두 끄려면 `CHATBOT_SCHEDULER=off`로 설정합니다.
-- `docker-compose.production.yml`은 `.env`를 컨테이너로 넘기지 않으므로 `environment`에 두 항목을 직접 추가해야 합니다.
+- `docker-compose.production.yml`은 `.env`에서 관리자 계정과 서명 키만 컨테이너로 넘기므로, 위 두 항목은 `environment`에 직접 추가해야 합니다.
 
 ## FAQ 수정
 

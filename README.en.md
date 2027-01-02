@@ -128,7 +128,7 @@ These documents are in Korean.
 | Develop | [Developer guide](docs/DEVELOPER.md) |
 | Put it on a server for many users | [Deployment guide](docs/DEPLOY_GUIDE.md), [Runbook](docs/RUNBOOK.md) |
 
-> Before you put it on a server that other people can reach, set `JWT_SECRET` and `ADMIN_USERS` in `.env`. Without them it runs with a publicly known default admin password.
+> Before you put it on a server that other people can reach, set `JWT_SECRET` and `ADMIN_USERS` in `.env`. Without them nobody can log in as an admin. [.env.example](.env.example) shows how to create them.
 
 ## License
 

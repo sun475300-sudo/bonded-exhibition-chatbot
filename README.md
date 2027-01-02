@@ -124,7 +124,7 @@ bonded-exhibition-chatbot/
 | 개발에 참여 | [개발자 가이드](docs/DEVELOPER.md) |
 | 서버에 올려 여러 명이 사용 | [배포 가이드](docs/DEPLOY_GUIDE.md), [운영 안내서](docs/RUNBOOK.md) |
 
-> 다른 사람이 접속할 수 있는 서버에 올릴 때는 먼저 `.env`에 `JWT_SECRET`과 `ADMIN_USERS`를 넣어야 합니다. 넣지 않으면 누구나 아는 기본 관리자 비밀번호로 실행됩니다.
+> 다른 사람이 접속할 수 있는 서버에 올릴 때는 먼저 `.env`에 `JWT_SECRET`과 `ADMIN_USERS`를 넣어야 합니다. 넣지 않으면 관리자로 로그인할 수 없습니다. 만드는 방법은 [.env.example](.env.example)에 있습니다.
 
 ## 라이선스
 

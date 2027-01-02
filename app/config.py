@@ -19,10 +19,6 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: str = "INFO"
 
-    jwt_secret: str = "change-me-in-production"
-    jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 60
-
     chat_log_db: str = Field(default_factory=lambda: _runtime_path("logs/chat_logs.db"))
     feedback_db: str = Field(default_factory=lambda: _runtime_path("logs/feedback.db"))
 
