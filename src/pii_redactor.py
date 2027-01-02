@@ -21,13 +21,15 @@ class PIIRedactor:
 
         # 우선순위가 높은 패턴부터 평가하기 위해 순서대로 정의
         self.patterns = {
-            "jumin": re.compile(r'\b\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[1,2][0-9]|3[0,1])[- ]?[1-4]\d{6}\b'),
+            "jumin": re.compile(
+                r"(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[- ]?[1-8]\d{6}(?!\d)"  # 5~8은 외국인
+            ),
             "email": re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+'),
             "phone": re.compile(
                 r"(?<!\d)01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)"
                 r"|(?<!\d)0[2-9]\d{0,1}[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)"
             ),
-            "credit_card": re.compile(r'\b(?:[0-9]{4}[-.\s]?){3}[0-9]{3,4}\b'),
+            "credit_card": re.compile(r"(?<!\d)(?:\d{4}[-.\s]?){3}\d{3,4}(?!\d)"),
             "ip": re.compile(
                 r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}"
                 r"(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d]|\.\d)"
@@ -53,3 +55,11 @@ class PIIRedactor:
             redacted_text = pattern.sub(replacement, redacted_text)
 
         return redacted_text
+
+
+_default = PIIRedactor()
+
+
+def redact(text):
+    """저장하거나 로그에 남기기 전에 개인정보를 가린다."""
+    return _default.redact(text)

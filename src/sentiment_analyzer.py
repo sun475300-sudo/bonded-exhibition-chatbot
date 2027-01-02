@@ -10,6 +10,8 @@ import sqlite3
 import threading
 from datetime import datetime
 
+from src.pii_redactor import redact
+
 
 # 긍정 감정 어휘 (~100개)
 POSITIVE_WORDS = [
@@ -368,7 +370,7 @@ class SentimentAnalyzer:
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (
                         session_id,
-                        text,
+                        redact(text),
                         result["sentiment"],
                         result["score"],
                         result["confidence"],

@@ -11,6 +11,8 @@ import sqlite3
 import threading
 from datetime import datetime
 
+from src.pii_redactor import redact
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # 법률 전문 용어
@@ -226,13 +228,14 @@ class UserSegmenter:
                     avg_complexity = total_complexity / query_count
 
                 segment = self._determine_segment(avg_complexity, query_count, query)
+                stored_query = redact(query)
 
                 if row is None:
                     conn.execute(
                         """INSERT INTO user_segments
                            (session_id, segment, query_count, total_complexity, avg_complexity, last_query, created_at, updated_at)
                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (session_id, segment, query_count, total_complexity, avg_complexity, query, now, now),
+                        (session_id, segment, query_count, total_complexity, avg_complexity, stored_query, now, now),
                     )
                 else:
                     conn.execute(
@@ -240,7 +243,7 @@ class UserSegmenter:
                            SET segment = ?, query_count = ?, total_complexity = ?,
                                avg_complexity = ?, last_query = ?, updated_at = ?
                            WHERE session_id = ?""",
-                        (segment, query_count, total_complexity, avg_complexity, query, now, session_id),
+                        (segment, query_count, total_complexity, avg_complexity, stored_query, now, session_id),
                     )
 
                 # 이력 기록
@@ -248,7 +251,7 @@ class UserSegmenter:
                     """INSERT INTO segment_history
                        (session_id, query, complexity_score, segment_before, segment_after, timestamp)
                        VALUES (?, ?, ?, ?, ?, ?)""",
-                    (session_id, query, complexity, segment_before, segment, now),
+                    (session_id, stored_query, complexity, segment_before, segment, now),
                 )
                 conn.commit()
                 return segment
