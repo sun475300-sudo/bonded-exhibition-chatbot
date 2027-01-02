@@ -28,6 +28,7 @@ services:
       CHATBOT_HOST: "0.0.0.0"
       CHATBOT_DB_PATH: "logs/chat_logs.db"
       REDIS_URL: "redis://redis:6379/0"
+      CHATBOT_TRUSTED_PROXIES: "nginx"
       HF_HOME: "/app/.hf-cache"
     volumes:
       - chatbot-logs:/app/logs

@@ -78,4 +78,5 @@ python -c "from src.logger_db import ChatLogger; print(ChatLogger().rotate(reten
 | 처음 몇 번의 질문만 느리다 | 벡터 검색을 설치했다면 첫 검색 때 모델을 불러옵니다. 정상입니다. |
 | 로그에 `Vector search disabled until restart`가 있다 | 모델을 내려받지 못했습니다. 답변은 계속되지만 벡터 검색은 꺼집니다. 네트워크를 확인하고 다시 시작합니다. |
 | AI 답변이 나오지 않는다 | `CHATBOT_LLM_API_KEY`가 필요합니다. `ANTHROPIC_API_KEY`만 넣으면 켜지지 않습니다. |
+| 이용자가 많으면 `요청이 너무 많습니다`가 나온다 | nginx를 쓰면 `CHATBOT_TRUSTED_PROXIES`에 nginx 주소가 있어야 합니다. 없으면 모든 이용자를 한 사람으로 셉니다. Docker Compose에는 이미 들어 있고, 같은 서버에 직접 설치했다면 `127.0.0.1`을 넣습니다. |
 | 메모리가 부족하다 | `GUNICORN_WORKERS`를 줄입니다. |
