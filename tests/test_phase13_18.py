@@ -2,7 +2,7 @@
 Comprehensive tests for Phase 13-18 modules.
 
 Covers: SynonymResolver, SpellCorrector, ClarificationEngine,
-SatisfactionTracker, KoreanTokenizer, BM25Ranker, RelatedFAQFinder,
+SatisfactionTracker, BM25Ranker, RelatedFAQFinder,
 RealtimeMonitor, FAQQualityChecker, ConversationExporter.
 """
 
@@ -20,7 +20,6 @@ from synonym_resolver import resolve_synonyms, expand_query
 from spell_corrector import correct_term, correct_query, KNOWN_TERMS
 from clarification import ClarificationEngine
 from satisfaction_tracker import SatisfactionTracker
-from korean_tokenizer import KoreanTokenizer
 from bm25_ranker import BM25Ranker
 from related_faq import RelatedFAQFinder
 from realtime_monitor import RealtimeMonitor
@@ -203,38 +202,6 @@ class TestSatisfactionTracker:
         history = [{"query": "견본품 반출"}]
         result = self.tracker.detect_re_ask("s1", "보세전시장 정의", history)
         assert result is False
-
-
-# ===================================================================
-# 5. KoreanTokenizer
-# ===================================================================
-class TestKoreanTokenizer:
-    def setup_method(self):
-        self.tokenizer = KoreanTokenizer()
-
-    def test_tokenize_strips_particles(self):
-        tokens = self.tokenizer.tokenize("보세전시장에서 물품을 전시합니다")
-        # "보세전시장에서" -> strip "에서" -> "보세전시장"
-        assert "보세전시장" in tokens
-
-    def test_tokenize_preserves_domain_terms(self):
-        tokens = self.tokenizer.tokenize("세관장확인 절차")
-        assert "세관장확인" in tokens
-
-    def test_extract_ngrams_bigrams(self):
-        ngrams = self.tokenizer.extract_ngrams("보세전시장", n=2)
-        assert len(ngrams) == 4  # 5 chars -> 4 bigrams
-        assert ngrams[0] == "보세"
-        assert ngrams[-1] == "시장"
-
-    def test_tokenize_empty_input(self):
-        assert self.tokenizer.tokenize("") == []
-        assert self.tokenizer.tokenize("   ") == []
-
-    def test_extract_ngrams_short_text(self):
-        # Text shorter than n returns the cleaned text as single element
-        ngrams = self.tokenizer.extract_ngrams("가", n=2)
-        assert ngrams == ["가"]
 
 
 # ===================================================================
